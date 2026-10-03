@@ -5,6 +5,7 @@ import { parseEnvOrigins } from './utils/parse-env-origins';
 import { ValidationPipe } from '@nestjs/common';
 import { VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Logger } from 'nestjs-pino';
 
 const getCorsAllowList = (config: ConfigService) => {
   return parseEnvOrigins(
@@ -14,11 +15,14 @@ const getCorsAllowList = (config: ConfigService) => {
 };
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+
+  app.useLogger(app.get(Logger));
 
   app.use(cookieParser());
 
   const config = app.get(ConfigService);
+  const logger = app.get(Logger);
 
   // CORS configuration
   const allowList = getCorsAllowList(config);
@@ -37,7 +41,7 @@ async function bootstrap() {
         return;
       }
 
-      // Log warning
+      logger.warn(`CORS: Origin ${requestOrigin} not allowed`);
 
       callback(null, false);
     },
@@ -68,6 +72,8 @@ async function bootstrap() {
     defaultVersion: '1',
   });
 
-  await app.listen(config.get<number>('PORT') ?? 8080);
+  const port = config.get<number>('PORT', 8080);
+  await app.listen(port);
+  logger.log(`Application is running on port: ${port}`);
 }
 void bootstrap();
