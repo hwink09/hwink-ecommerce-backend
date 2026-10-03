@@ -11,6 +11,10 @@ export const envSchema = z.object({
   DB_USERNAME: z.string().min(1).default('postgres'),
   DB_PASSWORD: z.string().min(1).default('password'),
   DB_NAME: z.string().min(1).default('ecommerce'),
+
+  // Throttler
+  THROTTLE_TTL_MS: z.coerce.number().default(1000),
+  THROTTLE_LIMIT: z.coerce.number().default(60),
 });
 
 export type Env = z.infer<typeof envSchema>;
