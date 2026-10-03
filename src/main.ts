@@ -4,9 +4,13 @@ import cookieParser from 'cookie-parser';
 import { parseEnvOrigins } from './utils/parse-env-origins';
 import { ValidationPipe } from '@nestjs/common';
 import { VersioningType } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 
-const getCorsAllowList = () => {
-  return parseEnvOrigins(process.env.CLIENT_URL, process.env.CORS_OTHER_URL);
+const getCorsAllowList = (config: ConfigService) => {
+  return parseEnvOrigins(
+    config.get<string>('CLIENT_URL'),
+    config.get<string>('CORS_OTHER_URL'),
+  );
 };
 
 async function bootstrap() {
@@ -14,8 +18,10 @@ async function bootstrap() {
 
   app.use(cookieParser());
 
+  const config = app.get(ConfigService);
+
   // CORS configuration
-  const allowList = getCorsAllowList();
+  const allowList = getCorsAllowList(config);
   app.enableCors({
     origin: (
       requestOrigin: string | undefined,
@@ -56,12 +62,12 @@ async function bootstrap() {
   );
 
   // API versioning
-  app.setGlobalPrefix('api')
+  app.setGlobalPrefix('api');
   app.enableVersioning({
     type: VersioningType.URI,
     defaultVersion: '1',
   });
 
-  await app.listen(process.env.PORT ?? 8080);
+  await app.listen(config.get<number>('PORT') ?? 8080);
 }
 void bootstrap();
