@@ -11,7 +11,7 @@ import {
   buildApiErrorPayload,
   extractFromHttpExceptionBody,
   payloadFromUnknownException,
-} from '../helpers/api-error-response';
+} from '../../shared/helpers/api-error-response';
 
 @Catch()
 @Injectable()
