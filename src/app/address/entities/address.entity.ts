@@ -10,17 +10,17 @@ import { BaseUuidEntity } from '../../../config/database/base-uuid.entity';
 import { User } from '../../user/entities/user.entity';
 
 @Entity()
-@Index('user_default_address', ['user_id'], {
+@Index('user_default_address', ['userId'], {
   unique: true,
   where: '"is_default" = true AND "deleted_at" IS NULL',
 })
 export class Address extends BaseUuidEntity {
   @Index()
   @Column({ type: 'uuid' })
-  user_id: string;
+  userId: string;
 
   @Column({ type: 'varchar', length: 100 })
-  full_name: string;
+  fullName: string;
 
   @Column({ type: 'varchar', length: 20 })
   phone: string;
