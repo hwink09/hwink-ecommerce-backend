@@ -16,6 +16,7 @@ import { AddressModule } from './app/address/address.module';
 import { CategoryModule } from './app/category/category.module';
 import { ProductModule } from './app/product/product.module';
 import { ProducImageModule } from './app/produc-image/produc-image.module';
+import { EmailModule } from './app/email/email.module';
 
 const envFile =
   process.env.NODE_ENV === 'production'
@@ -42,6 +43,7 @@ const envFile =
     CategoryModule,
     ProductModule,
     ProducImageModule,
+    EmailModule,
   ],
   providers: [
     {
