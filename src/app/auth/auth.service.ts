@@ -1,9 +1,10 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { Verification } from './entities/verification.entity';
 import { UserService } from '../user/user.service';
+import { apiBadRequest } from '../../shared/helpers/api-i18n';
 
 @Injectable()
 export class AuthService {
@@ -31,7 +32,7 @@ export class AuthService {
         msg: 'auth.verify.invalidTokenOrEmail',
         email: normalizedEmail,
       });
-      throw new BadRequestException('Token hoặc email xác minh không hợp lệ');
+      apiBadRequest('erros.auth.verificationFailed');
     }
 
     // 2. Kiểm tra hạn sử dụng
@@ -41,7 +42,7 @@ export class AuthService {
         msg: 'auth.verify.tokenExpired',
         email: normalizedEmail,
       });
-      throw new BadRequestException('Token xác minh đã hết hạn');
+      apiBadRequest('erros.auth.tokenExpired');
     }
 
     // 3. Chạy Transaction đảm bảo: Cập nhật User + Xóa Token đồng thời
