@@ -26,8 +26,8 @@ export class User extends BaseUuidEntity {
   @Column({ type: 'date', nullable: true })
   birthday: Date | null;
 
-  @Column({ type: 'enum', enum: UserGender })
-  gender: UserGender;
+  @Column({ type: 'enum', enum: UserGender, nullable: true })
+gender: UserGender | null;
 
   @DeleteDateColumn({ type: 'timestamptz', nullable: true })
   deletedAt: Date | null;
