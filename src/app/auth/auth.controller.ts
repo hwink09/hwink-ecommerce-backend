@@ -3,7 +3,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  Query,
   Req,
 } from '@nestjs/common';
 import {
@@ -12,7 +11,6 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { AuthService } from './auth.service';
 import { UserService } from '../user/user.service';
 import { SessionAuthService } from './session-auth/session-auth.service';
 import { User } from '../user/entities/user.entity';
@@ -24,7 +22,6 @@ import { ResEx } from '../../swagger/response-examples';
 @Controller('auth')
 export class AuthController {
   constructor(
-    private readonly authService: AuthService,
     private readonly userService: UserService,
     private readonly sessionAuth: SessionAuthService,
   ) {}
@@ -47,22 +44,6 @@ export class AuthController {
         expiresAt: ctx.session.expiresAt,
       },
     };
-  }
-
-  @Get('verify-email')
-  @ApiOperation({
-    summary: 'Xác minh email qua token (query)',
-    operationId: 'auth_verify_email',
-  })
-  @ApiOkResponse({
-    description: 'Ví dụ phản hồi',
-    schema: { example: ResEx.auth.verifyEmail },
-  })
-  async verifyEmail(
-    @Query('token') token: string,
-    @Query('email') email: string,
-  ) {
-    return this.authService.verifyEmailCustom(token, email);
   }
 
   @Get('me')
