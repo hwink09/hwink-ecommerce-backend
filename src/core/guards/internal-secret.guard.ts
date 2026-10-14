@@ -16,7 +16,7 @@ export class InternalSecretGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<Request>();
     const raw = request.headers?.['x-internal-secret'];
     const provided = Array.isArray(raw) ? raw[0] : raw;
-    const expected = this.configService.get<string>('INTERNAL_API_SECRECT');
+    const expected = this.configService.get<string>('INTERNAL_API_SECRET');
 
     if (!verifyInternalSecret(provided, expected)) {
       throw new UnauthorizedException('Invalid internal secret!');
