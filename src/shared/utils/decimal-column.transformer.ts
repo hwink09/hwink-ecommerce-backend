@@ -1,5 +1,4 @@
 import { ValueTransformer } from 'typeorm';
-import { nullable } from 'zod';
 
 export const decimalColumnTransformer: ValueTransformer = {
   to: (value?: number | null) => value,

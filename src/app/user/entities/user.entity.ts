@@ -27,8 +27,11 @@ export class User extends BaseUuidEntity {
   birthday: Date | null;
 
   @Column({ type: 'enum', enum: UserGender, nullable: true })
-gender: UserGender | null;
+  gender: UserGender | null;
 
   @DeleteDateColumn({ type: 'timestamptz', nullable: true })
   deletedAt: Date | null;
+
+  @Column({ default: false })
+  isAnonymous: boolean;
 }

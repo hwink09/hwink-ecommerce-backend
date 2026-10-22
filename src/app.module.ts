@@ -35,7 +35,7 @@ const envFile =
     PinoLoggerModule,
     AppThrottlerModule,
     TypeOrmModule.forRootAsync({
-      useClass: TypeOrmConfigService
+      useClass: TypeOrmConfigService,
     }),
     UserModule,
     AuthModule,
