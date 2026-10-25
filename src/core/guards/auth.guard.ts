@@ -4,8 +4,8 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { SessionAuthService } from '../../app/auth/session-auth/session-auth.service';
 import { Request } from 'express';
+import { SessionAuthService } from '../../app/auth/session-auth/session-auth.service';
 import { User } from '../../app/user/entities/user.entity';
 
 interface AuthenticatedRequest extends Request {

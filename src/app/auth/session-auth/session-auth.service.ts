@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Session } from '../entities/session.entity';
 import { extractSessionTokenFromHeaders } from '../../../shared/utils/request-session.util';
+import { Session } from '../entities/session.entity';
 
 @Injectable()
 export class SessionAuthService {

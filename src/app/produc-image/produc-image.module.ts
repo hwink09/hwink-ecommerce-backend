@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
-import { ProducImageService } from './produc-image.service';
-import { ProducImageController } from './produc-image.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ProducImage } from './entities/produc-image.entity';
+import { ProducImageController } from './produc-image.controller';
+import { ProducImageService } from './produc-image.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([ProducImage])],

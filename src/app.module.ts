@@ -1,22 +1,25 @@
-import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard } from '@nestjs/throttler';
+import { TypeOrmModule } from '@nestjs/typeorm';
+
+import { AddressModule } from './app/address/address.module';
+import { AuthModule } from './app/auth/auth.module';
+import { CategoryModule } from './app/category/category.module';
+import { EmailModule } from './app/email/email.module';
+import { ProducImageModule } from './app/produc-image/produc-image.module';
+import { ProductModule } from './app/product/product.module';
+import { UserModule } from './app/user/user.module';
+
+import { allConfigs } from './config/configuration';
+import { TypeOrmConfigService } from './config/database/typeorm-config.service';
 import { validateEnv } from './config/env.validation';
 import { PinoLoggerModule } from './config/logger/logger.module';
 import { AppThrottlerModule } from './config/throttler/throttler.module';
-import { APP_GUARD, APP_FILTER } from '@nestjs/core';
-import { ThrottlerGuard } from '@nestjs/throttler';
-import { CorrelationIdMiddleware } from './core/middlewares/correlation-id.middleware';
+
 import { AllExceptionsFilter } from './core/filters/all-exceptions.filter';
-import { allConfigs } from './config/configuration';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { TypeOrmConfigService } from './config/database/typeorm-config.service';
-import { UserModule } from './app/user/user.module';
-import { AuthModule } from './app/auth/auth.module';
-import { AddressModule } from './app/address/address.module';
-import { CategoryModule } from './app/category/category.module';
-import { ProductModule } from './app/product/product.module';
-import { ProducImageModule } from './app/produc-image/produc-image.module';
-import { EmailModule } from './app/email/email.module';
+import { CorrelationIdMiddleware } from './core/middlewares/correlation-id.middleware';
 
 const envFile =
   process.env.NODE_ENV === 'production'

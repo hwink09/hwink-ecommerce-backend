@@ -7,12 +7,12 @@ import {
   ManyToOne,
 } from 'typeorm';
 import { BaseUuidEntity } from '../../../config/database/base-uuid.entity';
-import { Category } from '../../category/entities/category.entity';
 import {
   decimalColumn,
   decimalColumnTransformer,
   nullableDecimalColumn,
 } from '../../../shared/utils/decimal-column.transformer';
+import { Category } from '../../category/entities/category.entity';
 
 @Index('idx_product_featured', ['isFeatured'], {
   where:

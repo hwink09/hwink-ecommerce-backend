@@ -1,7 +1,15 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
-import { ProducImageService } from './produc-image.service';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { CreateProducImageDto } from './dto/create-produc-image.dto';
 import { UpdateProducImageDto } from './dto/update-produc-image.dto';
+import { ProducImageService } from './produc-image.service';
 
 @Controller('produc-image')
 export class ProducImageController {
@@ -23,7 +31,10 @@ export class ProducImageController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateProducImageDto: UpdateProducImageDto) {
+  update(
+    @Param('id') id: string,
+    @Body() updateProducImageDto: UpdateProducImageDto,
+  ) {
     return this.producImageService.update(+id, updateProducImageDto);
   }
 

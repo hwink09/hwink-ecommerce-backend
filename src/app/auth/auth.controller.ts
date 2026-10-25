@@ -1,22 +1,16 @@
-import {
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Req,
-} from '@nestjs/common';
+import { Controller, Get, HttpCode, HttpStatus, Req } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { plainToInstance } from 'class-transformer';
+import { ResEx } from '../../swagger/response-examples';
+import { UserResponseDto } from '../user/dto/user-response.dto';
+import { User } from '../user/entities/user.entity';
 import { UserService } from '../user/user.service';
 import { SessionAuthService } from './session-auth/session-auth.service';
-import { User } from '../user/entities/user.entity';
-import { plainToInstance } from 'class-transformer';
-import { UserResponseDto } from '../user/dto/user-response.dto';
-import { ResEx } from '../../swagger/response-examples';
 
 @ApiTags('Xác thực (Auth)')
 @Controller('auth')

@@ -6,10 +6,10 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { EmailService } from './email.service';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { InternalSecretGuard } from '../../core/guards/internal-secret.guard';
 import { SendAuthEmailDto } from './dto/send-auth-email.dto';
+import { EmailService } from './email.service';
 
 @ApiExcludeController()
 @Controller('internal/email')

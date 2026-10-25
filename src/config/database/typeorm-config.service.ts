@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModuleOptions, TypeOrmOptionsFactory } from '@nestjs/typeorm';
-import { DATABASE_CONFIG } from './database.config';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
+import { DATABASE_CONFIG } from './database.config';
 
 @Injectable()
 export class TypeOrmConfigService implements TypeOrmOptionsFactory {

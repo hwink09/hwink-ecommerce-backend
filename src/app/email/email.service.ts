@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import * as nodemailer from 'nodemailer';
-import { ConfigService } from '@nestjs/config';
 
 export interface EmailOptions {
   to: string | string[];

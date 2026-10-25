@@ -1,9 +1,9 @@
 import { ValidationPipe, VersioningType } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import { Logger } from 'nestjs-pino';
 import { APP_CONFIG } from '../config/app/app.config';
-import { ConfigService } from '@nestjs/config';
 
 export function setupApp(
   app: NestExpressApplication,

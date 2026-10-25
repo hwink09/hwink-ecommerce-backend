@@ -1,7 +1,7 @@
 import { Column, DeleteDateColumn, Entity } from 'typeorm';
 import { BaseUuidEntity } from '../../../config/database/base-uuid.entity';
-import { UserRole } from '../../../shared/types/user-role.enum';
 import { UserGender } from '../../../shared/types/user-gender.enum';
+import { UserRole } from '../../../shared/types/user-role.enum';
 
 @Entity()
 export class User extends BaseUuidEntity {

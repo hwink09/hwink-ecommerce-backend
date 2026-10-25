@@ -1,11 +1,14 @@
-import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
 import { ConfigService } from '@nestjs/config';
-import { Logger } from 'nestjs-pino';
-import { APP_CONFIG } from './config/app/app.config';
-import { setupApp } from './bootstrap/setup-app';
+import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { Logger } from 'nestjs-pino';
+
+import { AppModule } from './app.module';
+
+import { setupApp } from './bootstrap/setup-app';
 import { setupSwagger } from './bootstrap/setup-swagger';
+
+import { APP_CONFIG } from './config/app/app.config';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
