@@ -1,4 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateCategoryDto } from './dto/create-category.dto';
@@ -12,8 +16,27 @@ export class CategoryService {
     private readonly categoryRepository: Repository<Category>,
   ) {}
 
-  create(createCategoryDto: CreateCategoryDto) {
-    return 'This action adds a new category';
+  async create(dto: CreateCategoryDto) {
+    const slugExists = await this.categoryRepository.findOne({
+      where: { slug: dto.slug },
+    });
+
+    if (slugExists) {
+      throw new ConflictException('Slug danh mục đã tồn tại.');
+    }
+
+    if (dto.parentId) {
+      const parent = await this.categoryRepository.findOne({
+        where: { id: dto.parentId },
+      });
+
+      if (!parent) {
+        throw new BadRequestException('Danh mục cha không tồn tại.');
+      }
+    }
+
+    const category = this.categoryRepository.create(dto);
+    return this.categoryRepository.save(category); 
   }
 
   findAll() {
