@@ -8,7 +8,12 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import {
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from '@nestjs/swagger';
 import { ResEx } from '../../swagger/response-examples';
 import { CategoryService } from './category.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
@@ -52,7 +57,7 @@ export class CategoryController {
   })
   @ApiParam({
     name: 'id',
-    description: 'ID của danh mục cần lấy chi tiết',
+    description: 'UUID của danh mục cần lấy chi tiết',
   })
   @ApiOkResponse({
     description: 'Ví dụ phản hồi thành công khi lấy chi tiết danh mục',
@@ -63,15 +68,39 @@ export class CategoryController {
   }
 
   @Patch(':id')
+  @ApiOperation({
+    summary: 'Cập nhật thông tin một danh mục',
+    operationId: 'category_update',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'UUID của danh mục cần cập nhật',
+  })
+  @ApiOkResponse({
+    description: 'Ví dụ phản hồi thành công khi cập nhật danh mục',
+    schema: { example: ResEx.category.one },
+  })
   update(
-    @Param('id') id: string,
-    @Body() updateCategoryDto: UpdateCategoryDto,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateCategoryDto,
   ) {
-    return this.categoryService.update(+id, updateCategoryDto);
+    return this.categoryService.update(id, dto);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.categoryService.remove(+id);
+  @ApiOperation({
+    summary: 'Xóa một danh mục',
+    operationId: 'category_remove',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'UUID của danh mục cần xóa',
+  })
+  @ApiOkResponse({
+    description: 'Ví dụ phản hồi thành công khi xóa danh mục',
+    schema: { example: { success: true } },
+  })
+  remove(@Param('id', ParseUUIDPipe) id: string) {
+    return this.categoryService.remove(id);
   }
 }
