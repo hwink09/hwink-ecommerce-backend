@@ -4,10 +4,11 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
 } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { ResEx } from '../../swagger/response-examples';
 import { CategoryService } from './category.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
@@ -19,7 +20,10 @@ export class CategoryController {
   constructor(private readonly categoryService: CategoryService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Tạo danh mục mới', operationId: 'category_create' })
+  @ApiOperation({
+    summary: 'Tạo một danh mục mới',
+    operationId: 'category_create',
+  })
   @ApiOkResponse({
     description: 'Ví dụ phản hồi thành công khi tạo danh mục mới',
     schema: { example: ResEx.category.one },
@@ -29,13 +33,33 @@ export class CategoryController {
   }
 
   @Get()
+  @ApiOperation({
+    summary: 'Danh sách danh mục',
+    operationId: 'category_find_all',
+  })
+  @ApiOkResponse({
+    description: 'Ví dụ phản hồi thành công khi lấy danh sách danh mục',
+    schema: { example: ResEx.category.list },
+  })
   findAll() {
     return this.categoryService.findAll();
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.categoryService.findOne(+id);
+  @ApiOperation({
+    summary: 'Chi tiết một danh mục',
+    operationId: 'category_find_one',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'ID của danh mục cần lấy chi tiết',
+  })
+  @ApiOkResponse({
+    description: 'Ví dụ phản hồi thành công khi lấy chi tiết danh mục',
+    schema: { example: ResEx.category.detail },
+  })
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
+    return this.categoryService.findOne(id);
   }
 
   @Patch(':id')

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -36,15 +37,27 @@ export class CategoryService {
     }
 
     const category = this.categoryRepository.create(dto);
-    return this.categoryRepository.save(category); 
+    return this.categoryRepository.save(category);
   }
 
   findAll() {
-    return `This action returns all category`;
+    return this.categoryRepository.find({
+      where: { isActive: true },
+      order: { displayOrder: 'ASC', createdAt: 'ASC' },
+    });
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} category`;
+  async findOne(id: string) {
+    const category = await this.categoryRepository.findOne({
+      where: { id },
+      relations: { children: true },
+    });
+
+    if (!category) {
+      throw new NotFoundException('Danh mục không tồn tại.');
+    }
+
+    return category;
   }
 
   update(id: number, updateCategoryDto: UpdateCategoryDto) {
