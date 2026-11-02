@@ -14,6 +14,8 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
+import { RequireRoles } from '../../core/decorators/roles-with-guard.decorator';
+import { UserRole } from '../../shared/types/user-role.enum';
 import { ResEx } from '../../swagger/response-examples';
 import { CategoryService } from './category.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
@@ -25,6 +27,7 @@ export class CategoryController {
   constructor(private readonly categoryService: CategoryService) {}
 
   @Post()
+  @RequireRoles(UserRole.ADMIN)
   @ApiOperation({
     summary: 'Tạo một danh mục mới',
     operationId: 'category_create',
@@ -68,6 +71,7 @@ export class CategoryController {
   }
 
   @Patch(':id')
+  @RequireRoles(UserRole.ADMIN)
   @ApiOperation({
     summary: 'Cập nhật thông tin một danh mục',
     operationId: 'category_update',
@@ -88,6 +92,7 @@ export class CategoryController {
   }
 
   @Delete(':id')
+  @RequireRoles(UserRole.ADMIN)
   @ApiOperation({
     summary: 'Xóa một danh mục',
     operationId: 'category_remove',
