@@ -1,4 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Category } from '../category/entities/category.entity';
@@ -16,8 +20,38 @@ export class ProductService {
     private readonly categoryRepository: Repository<Category>,
   ) {}
 
-  create(createProductDto: CreateProductDto) {
-    return 'This action adds a new product';
+  async create(dto: CreateProductDto) {
+    const existingSlug = await this.productRepository.findOne({
+      where: { slug: dto.slug },
+    });
+
+    if (existingSlug) {
+      throw new ConflictException('Slug sản phẩm đã tồn tại.');
+    }
+
+    const existingSku = await this.productRepository.findOne({
+      where: { sku: dto.sku },
+    });
+
+    if (existingSku) {
+      throw new ConflictException('SKU sản phẩm đã tồn tại.');
+    }
+
+    const category = await this.categoryRepository.findOne({
+      where: { id: dto.categoryId },
+    });
+
+    if (!category) {
+      throw new BadRequestException('Danh mục sản phẩm không tồn tại.');
+    }
+
+    const product = this.productRepository.create(dto);
+    const saved = await this.productRepository.save(product);
+
+    return this.productRepository.findOne({
+      where: { id: saved.id },
+      relations: { category: true },
+    });
   }
 
   findAll() {
