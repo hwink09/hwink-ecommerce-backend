@@ -9,6 +9,8 @@ import {
   Post,
 } from '@nestjs/common';
 import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
@@ -27,13 +29,14 @@ export class CategoryController {
   constructor(private readonly categoryService: CategoryService) {}
 
   @Post()
+  @ApiBearerAuth()
   @RequireRoles(UserRole.ADMIN)
   @ApiOperation({
     summary: 'Tạo một danh mục mới',
     operationId: 'category_create',
   })
-  @ApiOkResponse({
-    description: 'Ví dụ phản hồi thành công khi tạo danh mục mới',
+  @ApiCreatedResponse({
+    description: 'Tạo danh mục thành công',
     schema: { example: ResEx.category.one },
   })
   create(@Body() createCategoryDto: CreateCategoryDto) {
@@ -71,6 +74,7 @@ export class CategoryController {
   }
 
   @Patch(':id')
+  @ApiBearerAuth()
   @RequireRoles(UserRole.ADMIN)
   @ApiOperation({
     summary: 'Cập nhật thông tin một danh mục',
@@ -92,6 +96,7 @@ export class CategoryController {
   }
 
   @Delete(':id')
+  @ApiBearerAuth()
   @RequireRoles(UserRole.ADMIN)
   @ApiOperation({
     summary: 'Xóa một danh mục',
