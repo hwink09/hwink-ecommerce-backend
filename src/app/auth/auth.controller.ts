@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, HttpStatus, Req } from '@nestjs/common';
+import { Controller, Get, Req } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
@@ -31,8 +31,12 @@ export class AuthController {
 
     if (!ctx) return null;
 
+    // Lấy thông tin user mới nhất từ database để đảm bảo dữ liệu luôn chuẩn xác
+    const fullUser = await this.userService.getUser(ctx.user.id);
+    const userToMap = fullUser || ctx.user;
+
     return {
-      user: this.mapUserResponse(ctx.user),
+      user: this.mapUserResponse(userToMap),
       session: {
         token: ctx.session.token,
         expiresAt: ctx.session.expiresAt,
@@ -41,6 +45,7 @@ export class AuthController {
   }
 
   @Get('me')
+  @ApiBearerAuth()
   @ApiOperation({
     summary: 'Lấy thông tin user hiện tại (Bearer hoặc cookie session)',
     operationId: 'auth_get_me',
@@ -50,7 +55,6 @@ export class AuthController {
       'Ví dụ khi đã đăng nhập; Khi không có session trả authenticated: false',
     schema: { example: ResEx.auth.me },
   })
-  @ApiBearerAuth()
   async getCurrentUser(@Req() req: any) {
     const session = await this.sessionFromRequest(req);
 
@@ -63,16 +67,15 @@ export class AuthController {
       };
     }
 
-    const fullUser = await this.userService.getUser(session.user.id);
-
     return {
       success: true,
       authenticated: true,
-      user: fullUser ? this.mapUserResponse(fullUser) : session.user,
+      user: session.user,
     };
   }
 
   @Get('session')
+  @ApiBearerAuth()
   @ApiOperation({
     summary: 'Lấy session (token, hết hạn, user)',
     operationId: 'auth_get_session',
@@ -81,7 +84,6 @@ export class AuthController {
     description: 'Ví dụ khi có session',
     schema: { example: ResEx.auth.session },
   })
-  @ApiBearerAuth()
   async getSession(@Req() req: any) {
     const session = await this.sessionFromRequest(req);
 
@@ -104,6 +106,7 @@ export class AuthController {
   }
 
   @Get('check')
+  @ApiBearerAuth()
   @ApiOperation({
     summary: 'Kiểm tra đã đăng nhập hay chưa',
     operationId: 'auth_check',
@@ -112,8 +115,6 @@ export class AuthController {
     description: 'Ví dụ phản hồi',
     schema: { example: ResEx.auth.check },
   })
-  @ApiBearerAuth()
-  @HttpCode(HttpStatus.OK)
   async checkAuth(@Req() req: any) {
     const session = await this.sessionFromRequest(req);
 
