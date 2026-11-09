@@ -1,7 +1,8 @@
-import { Injectable, Session } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PinoLogger } from 'nestjs-pino';
 import { DataSource, In } from 'typeorm';
+import { Session } from '../auth/entities/session.entity';
 import { User } from './entities/user.entity';
 
 @Injectable()
