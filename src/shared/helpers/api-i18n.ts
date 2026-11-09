@@ -2,9 +2,9 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 
 const messages: Record<string, string> = {
   'errors.common.userNotFound': 'Không tìm thấy người dùng',
-  'erros.auth.verificationFailed': 'Token xác minh không hợp lệ',
-  'erros.auth.tokenExpired': 'Token xác minh đã hết hạn',
-  'erros.auth.emailMismatch': 'Email không khớp với token xác minh',
+  'errors.auth.verificationFailed': 'Token xác minh không hợp lệ',
+  'errors.auth.tokenExpired': 'Token xác minh đã hết hạn',
+  'errors.auth.emailMismatch': 'Email không khớp với token xác minh',
 };
 
 export function translateApiMessage(key: string): string {
