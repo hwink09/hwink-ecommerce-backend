@@ -8,7 +8,7 @@ import { AddressModule } from './app/address/address.module';
 import { AuthModule } from './app/auth/auth.module';
 import { CategoryModule } from './app/category/category.module';
 import { EmailModule } from './app/email/email.module';
-import { ProducImageModule } from './app/produc-image/produc-image.module';
+import { ProductImageModule } from './app/product-image/product-image.module';
 import { ProductModule } from './app/product/product.module';
 import { UserModule } from './app/user/user.module';
 import { allConfigs } from './config/configuration';
@@ -43,7 +43,7 @@ const envFile =
     AddressModule,
     CategoryModule,
     ProductModule,
-    ProducImageModule,
+    ProductImageModule,
     EmailModule,
     ScheduleModule.forRoot(),
   ],

@@ -7,7 +7,7 @@ import { Product } from '../../product/entities/product.entity';
   where: '"is_primary" = true',
 })
 @Entity()
-export class ProducImage extends BaseUuidEntity {
+export class ProductImage extends BaseUuidEntity {
   @Index()
   @Column({ type: 'uuid' })
   productId: string;
