@@ -4,12 +4,14 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
@@ -46,8 +48,18 @@ export class ProductController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.productService.findOne(+id);
+  @ApiOperation({
+    summary: 'Lấy thông tin chi tiết sản phẩm',
+    operationId: 'product_find_one',
+  })
+  @ApiOkResponse({
+    description: 'Ví dụ phản hồi',
+    schema: { example: ResEx.product.one },
+  })
+  async findOne(@Param('id', ParseUUIDPipe) id: string) {
+    const product = await this.productService.findOne(id);
+    void this.productService.incrementView(id);
+    return product;
   }
 
   @Patch(':id')

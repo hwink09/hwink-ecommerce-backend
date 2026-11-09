@@ -4,7 +4,9 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
+import { apiNotFound } from '../../shared/helpers/api-i18n';
 import { Category } from '../category/entities/category.entity';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -18,7 +20,10 @@ export class ProductService {
 
     @InjectRepository(Category)
     private readonly categoryRepository: Repository<Category>,
-  ) {}
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(ProductService.name);
+  }
 
   async create(dto: CreateProductDto) {
     const existingSlug = await this.productRepository.findOne({
@@ -48,18 +53,33 @@ export class ProductService {
     const product = this.productRepository.create(dto);
     const saved = await this.productRepository.save(product);
 
-    return this.productRepository.findOne({
-      where: { id: saved.id },
-      relations: { category: true },
-    });
+    return this.findOne(saved.id);
   }
 
   findAll() {
     return `This action returns all product`;
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} product`;
+  async findOne(id: string) {
+    const product = await this.productRepository.findOne({
+      where: { id },
+      relations: { category: true },
+    });
+
+    if (!product) apiNotFound('Không tìm thấy sản phẩm.');
+    return product;
+  }
+
+  async incrementView(id: string) {
+    try {
+      await this.productRepository.increment({ id }, 'viewCount', 1);
+    } catch (error) {
+      this.logger.error({
+        msg: 'product.view.increment_failed',
+        id,
+        err: error as Error,
+      });
+    }
   }
 
   update(id: number, updateProductDto: UpdateProductDto) {
