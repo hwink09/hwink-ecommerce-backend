@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -19,14 +20,20 @@ import { RequireRoles } from '../../core/decorators/roles-with-guard.decorator';
 import { UserRole } from '../../shared/types/user-role.enum';
 import { ResEx } from '../../swagger/response-examples';
 import { CreateProductDto } from './dto/create-product.dto';
+import { SearchProductDto } from './dto/search-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
+import { ProductSearchService } from './product-search.service';
 import { ProductService } from './product.service';
 
 @ApiTags('Sản phẩm (Product)')
 @Controller('product')
 export class ProductController {
-  constructor(private readonly productService: ProductService) {}
+  constructor(
+    private readonly productService: ProductService,
+    private readonly productSearchService: ProductSearchService,
+  ) {}
 
+  // Tạo sản phẩm mới (Admin only)
   @Post()
   @ApiBearerAuth()
   @RequireRoles(UserRole.ADMIN)
@@ -42,11 +49,35 @@ export class ProductController {
     return this.productService.create(createProductDto);
   }
 
+  // Lấy toàn bộ danh sách sản phẩm (Public)
   @Get()
   findAll() {
     return this.productService.findAll();
   }
 
+  // Tìm kiếm sản phẩm theo điều kiện (Public)
+  @Get('search')
+  @ApiOperation({
+    summary: 'Tìm kiếm sản phẩm theo điều kiện',
+    operationId: 'product_search',
+  })
+  @ApiOkResponse({
+    description: 'Ví dụ phản hồi',
+    schema: { example: ResEx.product.search },
+  })
+  async search(@Query() dto: SearchProductDto) {
+    return this.productSearchService.searchProducts(dto.query, {
+      page: dto.page,
+      limit: dto.limit,
+      categoryId: dto.categoryId,
+      minPrice: dto.minPrice,
+      maxPrice: dto.maxPrice,
+      isActive: dto.isActive,
+      sortBy: dto.sortBy,
+    });
+  }
+
+  // Lấy thông tin chi tiết sản phẩm (Public)
   @Get(':id')
   @ApiOperation({
     summary: 'Lấy thông tin chi tiết sản phẩm',

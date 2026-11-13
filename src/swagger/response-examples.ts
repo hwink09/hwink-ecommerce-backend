@@ -132,5 +132,20 @@ export const ResEx = {
         slug: 'dien-thoai',
       },
     },
+    search: {
+      products: [
+        {
+          id: 1,
+          name: 'iPhone 15',
+          slug: 'iphone-15',
+          price: 25990000,
+          imageUrl: 'https://cdn.example.com/p/1.jpg',
+        },
+      ],
+      total: 42,
+      page: 1,
+      limit: 12,
+      totalPages: 4,
+    },
   },
 };
