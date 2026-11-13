@@ -17,6 +17,7 @@ import { EmailService } from './email.service';
 export class InternalEmailController {
   constructor(private readonly emailService: EmailService) {}
 
+  // Gửi email xác thực (Internal only)
   @Post('verification')
   @HttpCode(HttpStatus.OK)
   async sendVerification(@Body() body: SendAuthEmailDto) {
@@ -28,6 +29,7 @@ export class InternalEmailController {
     return { success: sent };
   }
 
+  // Gửi email đặt lại mật khẩu (Internal only)
   @Post('password-reset')
   @HttpCode(HttpStatus.OK)
   async sendPasswordReset(@Body() body: SendAuthEmailDto) {

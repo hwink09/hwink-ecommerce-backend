@@ -28,6 +28,7 @@ import { UpdateCategoryDto } from './dto/update-category.dto';
 export class CategoryController {
   constructor(private readonly categoryService: CategoryService) {}
 
+  // Tạo danh mục mới (Admin only)
   @Post()
   @ApiBearerAuth()
   @RequireRoles(UserRole.ADMIN)
@@ -43,6 +44,7 @@ export class CategoryController {
     return this.categoryService.create(createCategoryDto);
   }
 
+  // Lấy toàn bộ danh sách danh mục (Public)
   @Get()
   @ApiOperation({
     summary: 'Danh sách danh mục',
@@ -56,6 +58,7 @@ export class CategoryController {
     return this.categoryService.findAll();
   }
 
+  // Lấy chi tiết một danh mục theo ID (Public)
   @Get(':id')
   @ApiOperation({
     summary: 'Chi tiết một danh mục',
@@ -73,6 +76,7 @@ export class CategoryController {
     return this.categoryService.findOne(id);
   }
 
+  // Cập nhật thông tin một danh mục (Admin only)
   @Patch(':id')
   @ApiBearerAuth()
   @RequireRoles(UserRole.ADMIN)
@@ -95,6 +99,7 @@ export class CategoryController {
     return this.categoryService.update(id, dto);
   }
 
+  // Xóa một danh mục (Admin only)
   @Delete(':id')
   @ApiBearerAuth()
   @RequireRoles(UserRole.ADMIN)
