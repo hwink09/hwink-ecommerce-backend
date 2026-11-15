@@ -1,11 +1,30 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm/repository/Repository.js';
+import { Repository, SelectQueryBuilder } from 'typeorm';
 import { SortBy } from '../../shared/types/sort-by.enum';
 import { Product } from './entities/product.entity';
 
+export interface ProductSearchBody {
+  id: string;
+  name: string;
+  slug: string;
+  shortDescription: string;
+  description: string;
+  price: number;
+  compareAtPrice: number | null;
+  stockQuantity: number;
+  sku: string;
+  isActive: boolean;
+  isFeatured: boolean;
+  categoryId: string;
+  categoryName: string;
+  ratingAverage: number;
+  reviewCount: number;
+  viewCount: number;
+}
+
 export interface SearchResult {
-  products: Product[];
+  products: ProductSearchBody[];
   total: number;
   page: number;
   limit: number;
@@ -19,6 +38,86 @@ export class ProductSearchService {
     private readonly productRepository: Repository<Product>,
   ) {}
 
+  // Xử lý logic sắp xếp danh sách sản phẩm theo các tiêu chí khác nhau
+  private applySorting(
+    queryBuilder: SelectQueryBuilder<Product>,
+    sortBy: SortBy,
+    query?: string,
+  ): void {
+    switch (sortBy) {
+      case SortBy.PRICE_ASC:
+        queryBuilder.orderBy('p.price', 'ASC');
+        break;
+      case SortBy.PRICE_DESC:
+        queryBuilder.orderBy('p.price', 'DESC');
+        break;
+      case SortBy.RATING_DESC:
+        queryBuilder.orderBy('p.ratingAverage', 'DESC');
+        break;
+      case SortBy.POPULAR:
+        // Phổ biến: Ưu tiên lượt xem nhiều, sau đó đến sản phẩm mới nhất
+        queryBuilder
+          .orderBy('p.viewCount', 'DESC')
+          .addOrderBy('p.createdAt', 'DESC');
+        break;
+      case SortBy.NAME_ASC:
+        queryBuilder.orderBy('p.name', 'ASC');
+        break;
+      case SortBy.NAME_DESC:
+        queryBuilder.orderBy('p.name', 'DESC');
+        break;
+      case SortBy.CREATED_DESC:
+        queryBuilder.orderBy('p.createdAt', 'DESC');
+        break;
+      case SortBy.RELEVANCE:
+        // Sắp xếp theo độ liên quan của từ khóa tìm kiếm
+        if (query && query.trim()) {
+          const normalizedQuery = query.trim().toLowerCase();
+          queryBuilder
+            .orderBy(
+              `CASE
+                WHEN LOWER(p.name) = LOWER(:exactQuery) THEN 1
+                WHEN LOWER(p.name) LIKE :startQuery THEN 2
+                WHEN LOWER(p.sku) = LOWER(:exactQuery) THEN 3
+                WHEN LOWER(c.name) = LOWER(:exactQuery) THEN 4
+                WHEN LOWER(p.shortDescription) LIKE :startQuery THEN 5
+                ELSE 6
+              END`,
+              'ASC',
+            )
+            .addOrderBy('p.name', 'ASC')
+            .setParameter('exactQuery', normalizedQuery)
+            .setParameter('startQuery', `${normalizedQuery}%`);
+        } else {
+          queryBuilder.orderBy('p.createdAt', 'DESC');
+        }
+        break;
+    }
+  }
+
+  // Map dữ liệu từ Product Entity sang định dạng trả về (DTO)
+  private transformToSearchBody(products: Product[]): ProductSearchBody[] {
+    return products.map((product) => ({
+      id: product.id,
+      name: product.name,
+      slug: product.slug,
+      shortDescription: product.shortDescription ?? '',
+      description: product.description ?? '',
+      price: product.price,
+      compareAtPrice: product.compareAtPrice ?? null,
+      stockQuantity: product.stockQuantity,
+      sku: product.sku,
+      isActive: product.isActive,
+      isFeatured: product.isFeatured,
+      categoryId: product.categoryId,
+      categoryName: product.category?.name ?? '',
+      ratingAverage: product.ratingAverage,
+      reviewCount: product.reviewCount,
+      viewCount: product.viewCount,
+    }));
+  }
+
+  // Hàm chính xử lý tìm kiếm, lọc và phân trang sản phẩm
   async searchProducts(
     query: string | undefined,
     options: {
@@ -41,67 +140,58 @@ export class ProductSearchService {
       sortBy = SortBy.RELEVANCE,
     } = options;
 
-    // Khởi tạo QueryBuilder với tên định danh (alias) là 'product'
-    // Sử dụng leftJoinAndSelect để lấy luôn cả thông tin danh mục (category) nối với sản phẩm đó
+    // Khởi tạo truy vấn: p = product, c = category
     const queryBuilder = this.productRepository
-      .createQueryBuilder('product')
-      .leftJoinAndSelect('product.category', 'category');
+      .createQueryBuilder('p')
+      .leftJoinAndSelect('p.category', 'c');
 
-    // 1. Xử lý tìm kiếm theo từ khóa text
+    // 1. Tìm kiếm theo từ khóa (Text Search)
     if (query && query.trim()) {
-      // Chuẩn bị chuỗi tìm kiếm: cắt khoảng trắng 2 đầu, in thường và kẹp giữa 2 dấu % để dùng lệnh LIKE
-      const searchTerm = `%${query.trim().toLowerCase()}%`;
+      // Escape ký tự đặc biệt để tránh SQL Injection
+      const safeQuery = query.trim().toLowerCase().replace(/[%_]/g, '\\$&');
+      const searchTerm = `%${safeQuery}%`;
 
-      // Tìm kiếm text trên nhiều cột khác nhau (tên SP, mô tả ngắn, mô tả chi tiết, mã SKU, và tên danh mục)
-      // Hàm LOWER() ở 2 vế giúp tìm kiếm không phân biệt chữ hoa / chữ thường
       queryBuilder.andWhere(
-        '(LOWER(product.name) LIKE :searchTerm OR ' +
-          'LOWER(product.shortDescription) LIKE :searchTerm OR ' +
-          'LOWER(product.description) LIKE :searchTerm OR ' +
-          'LOWER(product.sku) LIKE :searchTerm OR ' +
-          'LOWER(category.name) LIKE :searchTerm)',
+        '(LOWER(p.name) LIKE :searchTerm OR ' +
+          'LOWER(p.shortDescription) LIKE :searchTerm OR ' +
+          'LOWER(p.description) LIKE :searchTerm OR ' +
+          'LOWER(p.sku) LIKE :searchTerm OR ' +
+          'LOWER(c.name) LIKE :searchTerm)',
         { searchTerm },
       );
     }
 
-    // 2. Lọc theo trạng thái kinh doanh
+    // 2. Lọc theo trạng thái
     if (isActive !== undefined) {
-      queryBuilder.andWhere('product.isActive = :isActive', { isActive });
+      queryBuilder.andWhere('p.isActive = :isActive', { isActive });
     }
 
     // 3. Lọc theo danh mục
     if (categoryId) {
-      queryBuilder.andWhere('product.categoryId = :categoryId', { categoryId });
+      queryBuilder.andWhere('p.categoryId = :categoryId', { categoryId });
     }
 
-    // 4. Lọc mức giá tối thiểu
+    // 4. Lọc khoảng giá
     if (minPrice !== undefined) {
-      queryBuilder.andWhere('product.price >= :minPrice', { minPrice });
+      queryBuilder.andWhere('p.price >= :minPrice', { minPrice });
     }
-
-    // 5. Lọc mức giá tối đa
     if (maxPrice !== undefined) {
-      queryBuilder.andWhere('product.price <= :maxPrice', { maxPrice });
+      queryBuilder.andWhere('p.price <= :maxPrice', { maxPrice });
     }
 
-    // TODO: Hiện tại biến sortBy đã được nhận vào nhưng chưa được sử dụng.
-    // Cần thêm các câu lệnh queryBuilder.orderBy(...) ở đây để xử lý logic sắp xếp.
+    // 5. Áp dụng điều kiện sắp xếp
+    this.applySorting(queryBuilder, sortBy, query);
 
-    // 6. Tính toán vị trí bắt đầu lấy record (Offset) cho việc phân trang
-    // Ví dụ: Đang ở trang 2, limit 20 -> Bỏ qua (2-1)*20 = 20 bản ghi đầu tiên
+    // 6. Tính toán và áp dụng phân trang (Pagination)
     const offset = (page - 1) * limit;
-
-    // 7. Áp dụng phân trang vào câu lệnh SQL (skip = OFFSET, take = LIMIT)
     queryBuilder.skip(offset).take(limit);
 
-    // 8. Thực thi truy vấn lên Database
-    // getManyAndCount() sẽ chạy 2 query song song: một query đếm tổng (COUNT) và một query lấy data (SELECT)
-    // Giúp tối ưu performance so với việc gọi getCount() và getMany() tuần tự
+    // 7. Thực thi truy vấn (Lấy danh sách và đếm tổng số bản ghi)
     const [products, total] = await queryBuilder.getManyAndCount();
 
-    // 9. Trả về format dữ liệu cuối cùng cho Controller
+    // 8. Trả về format dữ liệu cuối cùng
     return {
-      products,
+      products: this.transformToSearchBody(products),
       total,
       page,
       limit,
