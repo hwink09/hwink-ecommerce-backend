@@ -21,6 +21,7 @@ import { UserRole } from '../../shared/types/user-role.enum';
 import { ResEx } from '../../swagger/response-examples';
 import { CreateProductDto } from './dto/create-product.dto';
 import { SearchProductDto } from './dto/search-product.dto';
+import { SuggestProductDto } from './dto/suggest-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductSearchService } from './product-search.service';
 import { ProductService } from './product.service';
@@ -75,6 +76,20 @@ export class ProductController {
       isActive: dto.isActive,
       sortBy: dto.sortBy,
     });
+  }
+
+  // Gọi ý từ khoá tìm kiếm
+  @Get('suggest')
+  @ApiOperation({
+    summary: 'Gợi ý từ khóa tìm kiếm',
+    operationId: 'product_suggest',
+  })
+  @ApiOkResponse({
+    description: 'Ví dụ phản hồi',
+    schema: { example: ResEx.product.suggest },
+  })
+  async suggest(@Query() dto: SuggestProductDto) {
+    return this.productSearchService.suggest(dto.query, dto.size);
   }
 
   // Lấy thông tin chi tiết sản phẩm (Public)

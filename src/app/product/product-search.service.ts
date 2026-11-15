@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { PinoLogger } from 'nestjs-pino';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 import { SortBy } from '../../shared/types/sort-by.enum';
 import { Product } from './entities/product.entity';
@@ -36,7 +37,10 @@ export class ProductSearchService {
   constructor(
     @InjectRepository(Product)
     private readonly productRepository: Repository<Product>,
-  ) {}
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(ProductSearchService.name);
+  }
 
   // Xử lý logic sắp xếp danh sách sản phẩm theo các tiêu chí khác nhau
   private applySorting(
@@ -197,5 +201,44 @@ export class ProductSearchService {
       limit,
       totalPages: Math.ceil(total / limit),
     };
+  }
+
+  // Trả về danh sách gợi ý nhanh (autocomplete) dựa trên từ khóa người dùng nhập
+  async suggest(
+    query: string,
+    size: number = 5,
+  ): Promise<Array<{ name: string; slug: string }>> {
+    try {
+      if (!query || !query.trim()) {
+        return [];
+      }
+
+      // Escape ký tự đặc biệt để chống lỗi SQL Injection với LIKE
+      const safeQuery = query.trim().toLowerCase().replace(/[%_]/g, '\\$&');
+      // Gợi ý thường dùng match từ đầu chuỗi (ví dụ: gõ "ip" -> ra "iphone")
+      const searchTerm = `${safeQuery}%`;
+
+      const products = await this.productRepository
+        .createQueryBuilder('p')
+        .select(['p.name', 'p.slug'])
+        .where('p.isActive = :isActive', { isActive: true })
+        .andWhere('LOWER(p.name) LIKE :searchTerm', { searchTerm })
+        .orderBy('p.viewCount', 'DESC') // Ưu tiên gợi ý sản phẩm có lượt xem cao
+        .addOrderBy('p.name', 'ASC')
+        .limit(size)
+        .getMany();
+
+      return products.map((product) => ({
+        name: product.name,
+        slug: product.slug,
+      }));
+    } catch (error) {
+      this.logger.error({
+        msg: 'product.suggest.failed',
+        query,
+        err: error instanceof Error ? error.message : String(error),
+      });
+      return []; // Trả về mảng rỗng để không làm gián đoạn trải nghiệm người dùng
+    }
   }
 }
