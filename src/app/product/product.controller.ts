@@ -92,6 +92,36 @@ export class ProductController {
     return this.productSearchService.suggest(dto.query, dto.size);
   }
 
+  // Sản phẩm nổi bật
+  @Get('featured')
+  @ApiOperation({
+    summary: 'Sản phẩm nổi bật',
+    operationId: 'product_featured',
+  })
+  @ApiOkResponse({
+    description: 'Ví dụ phản hồi',
+    schema: { example: ResEx.product.list },
+  })
+  async getFeatured(@Query('limit') limit?: string) {
+    const limitNum = Math.min(Math.max(parseInt(limit || '8', 10) || 8, 1), 20);
+    return this.productSearchService.getFeatured(limitNum);
+  }
+
+  // Sản phẩm landing
+  @Get('landing')
+  @ApiOperation({
+    summary: 'Sản phẩm trang landing',
+    operationId: 'product_landing',
+  })
+  @ApiOkResponse({
+    description: 'Ví dụ phản hồi',
+    schema: { example: ResEx.product.list },
+  })
+  async getLanding(@Query('limit') limit?: string) {
+    const limitNum = Math.min(Math.max(parseInt(limit || '8', 10) || 8, 1), 20);
+    return this.productSearchService.getLanding(limitNum);
+  }
+
   // Lấy thông tin chi tiết sản phẩm (Public)
   @Get(':id')
   @ApiOperation({

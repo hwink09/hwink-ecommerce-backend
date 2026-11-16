@@ -241,4 +241,31 @@ export class ProductSearchService {
       return []; // Trả về mảng rỗng để không làm gián đoạn trải nghiệm người dùng
     }
   }
+
+  // Lấy danh sách sản phẩm nổi bật (Featured)
+  async getFeatured(limit = 8): Promise<ProductSearchBody[]> {
+    const products = await this.productRepository
+      .createQueryBuilder('p')
+      .leftJoinAndSelect('p.category', 'c')
+      .where('p.isFeatured = :featured', { featured: true })
+      .andWhere('p.isActive = :isActive', { isActive: true })
+      .orderBy('p.createdAt', 'DESC') // Ưu tiên các sản phẩm nổi bật mới được tạo
+      .take(limit)
+      .getMany();
+
+    return this.transformToSearchBody(products);
+  }
+
+  // Lấy danh sách sản phẩm mới nhất (Landing)
+  async getLanding(limit = 8): Promise<ProductSearchBody[]> {
+    const products = await this.productRepository
+      .createQueryBuilder('p')
+      .leftJoinAndSelect('p.category', 'c')
+      .where('p.isActive = :isActive', { isActive: true })
+      .orderBy('p.createdAt', 'DESC') // Sắp xếp giảm dần theo ngày tạo (mới nhất lên đầu)
+      .take(limit)
+      .getMany();
+
+    return this.transformToSearchBody(products);
+  }
 }
