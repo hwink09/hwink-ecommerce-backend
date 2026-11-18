@@ -66,7 +66,7 @@ export class ProductController {
     description: 'Ví dụ phản hồi',
     schema: { example: ResEx.product.search },
   })
-  async search(@Query() dto: SearchProductDto) {
+  search(@Query() dto: SearchProductDto) {
     return this.productSearchService.searchProducts(dto.query, {
       page: dto.page,
       limit: dto.limit,
@@ -88,7 +88,7 @@ export class ProductController {
     description: 'Ví dụ phản hồi',
     schema: { example: ResEx.product.suggest },
   })
-  async suggest(@Query() dto: SuggestProductDto) {
+  suggest(@Query() dto: SuggestProductDto) {
     return this.productSearchService.suggest(dto.query, dto.size);
   }
 
@@ -102,7 +102,7 @@ export class ProductController {
     description: 'Ví dụ phản hồi',
     schema: { example: ResEx.product.list },
   })
-  async getFeatured(@Query('limit') limit?: string) {
+  getFeatured(@Query('limit') limit?: string) {
     const limitNum = Math.min(Math.max(parseInt(limit || '8', 10) || 8, 1), 20);
     return this.productSearchService.getFeatured(limitNum);
   }
@@ -117,9 +117,23 @@ export class ProductController {
     description: 'Ví dụ phản hồi',
     schema: { example: ResEx.product.list },
   })
-  async getLanding(@Query('limit') limit?: string) {
+  getLanding(@Query('limit') limit?: string) {
     const limitNum = Math.min(Math.max(parseInt(limit || '8', 10) || 8, 1), 20);
     return this.productSearchService.getLanding(limitNum);
+  }
+
+  // Sản phẩm landing
+  @Get(':id/pricing')
+  @ApiOperation({
+    summary: 'Giá và tồn kho sản phẩm',
+    operationId: 'product_find_pricing',
+  })
+  @ApiOkResponse({
+    description: 'Ví dụ phản hồi',
+    schema: { example: ResEx.product.pricing },
+  })
+  findPricing(@Param('id', ParseUUIDPipe) id: string) {
+    return this.productService.findPricing(id);
   }
 
   // Lấy thông tin chi tiết sản phẩm (Public)

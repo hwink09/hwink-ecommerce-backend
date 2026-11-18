@@ -82,6 +82,25 @@ export class ProductService {
     }
   }
 
+  async findPricing(id: string) {
+    const product = await this.productRepository.findOne({
+      where: { id },
+      select: {
+        id: true,
+        price: true,
+        compareAtPrice: true,
+        stockQuantity: true,
+      },
+    });
+    if (!product) apiNotFound('Không tìm thấy sản phẩm');
+
+    return {
+      price: product.price,
+      compareAtPrice: product.compareAtPrice,
+      stockQuantity: product.stockQuantity,
+    };
+  }
+
   update(id: number, updateProductDto: UpdateProductDto) {
     return `This action updates a #${id} product`;
   }
