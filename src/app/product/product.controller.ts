@@ -50,12 +50,6 @@ export class ProductController {
     return this.productService.create(createProductDto);
   }
 
-  // Lấy toàn bộ danh sách sản phẩm (Public)
-  @Get()
-  findAll() {
-    return this.productService.findAll();
-  }
-
   // Tìm kiếm sản phẩm theo điều kiện (Public)
   @Get('search')
   @ApiOperation({
