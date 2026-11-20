@@ -5,8 +5,12 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
-import { apiNotFound } from '../../shared/helpers/api-i18n';
+import { Not, Repository } from 'typeorm';
+import {
+  apiBadRequest,
+  apiConflict,
+  apiNotFound,
+} from '../../shared/helpers/api-i18n';
 import { Category } from '../category/entities/category.entity';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -97,11 +101,39 @@ export class ProductService {
     };
   }
 
-  update(id: number, updateProductDto: UpdateProductDto) {
-    return `This action updates a #${id} product`;
+  async update(id: string, dto: UpdateProductDto) {
+    const product = await this.productRepository.findOne({ where: { id } });
+    if (!product) apiNotFound('Không tìm thấy sản phẩm');
+
+    if (dto.slug) {
+      const dup = await this.productRepository.findOne({
+        where: { slug: dto.slug, id: Not(id) },
+      });
+      if (dup) apiConflict('Slug sản phẩm đã tồn tại');
+    }
+
+    if (dto.sku) {
+      const dup = await this.productRepository.findOne({
+        where: { sku: dto.sku, id: Not(id) },
+      });
+      if (dup) apiConflict('SKU sản phẩm đã tồn tại');
+    }
+
+    if (dto.categoryId) {
+      const category = await this.productRepository.findOne({
+        where: { id: dto.categoryId },
+      });
+      if (!category) apiBadRequest('Danh mục không tồn tại');
+    }
+
+    await this.productRepository.update(id, dto);
+    return this.findOne(id);
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} product`;
+  async remove(id: string) {
+    const product = await this.productRepository.findOne({ where: { id } });
+    if (!product) apiNotFound('Không tìm thấy sản phẩm');
+    await this.productRepository.softDelete(id);
+    return { success: true };
   }
 }

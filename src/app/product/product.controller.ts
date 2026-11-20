@@ -146,13 +146,38 @@ export class ProductController {
     return product;
   }
 
+  // Cập nhật sản phẩm (Admin only)
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateProductDto: UpdateProductDto) {
-    return this.productService.update(+id, updateProductDto);
+  @ApiBearerAuth()
+  @RequireRoles(UserRole.ADMIN)
+  @ApiOperation({
+    summary: 'Cập nhật sản phẩm',
+    operationId: 'product_update',
+  })
+  @ApiOkResponse({
+    description: 'Ví dụ phản hồi',
+    schema: { example: ResEx.product.one },
+  })
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateProductDto,
+  ) {
+    return this.productService.update(id, dto);
   }
 
+  // Xóa sản phẩm (Admin only)
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.productService.remove(+id);
+  @ApiBearerAuth()
+  @RequireRoles(UserRole.ADMIN)
+  @ApiOperation({
+    summary: 'Xóa sản phẩm',
+    operationId: 'product_remove',
+  })
+  @ApiOkResponse({
+    description: 'Ví dụ phản hồi',
+    schema: { example: { success: true } },
+  })
+  remove(@Param('id', ParseUUIDPipe) id: string) {
+    return this.productService.remove(id);
   }
 }
