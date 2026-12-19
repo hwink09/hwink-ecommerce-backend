@@ -2,6 +2,7 @@ import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
@@ -12,21 +13,22 @@ import {
 import { VALIDATION_LIMITS } from '../../../shared/constants/validation-messages';
 import { SortBy } from '../../../shared/types/sort-by.enum';
 
-const toBoolean = ({ value }: { value: unknown }): boolean | undefined => {
+const toBoolean = ({ value }: { value: unknown }): unknown => {
   if (value === 'true' || value === true) return true;
   if (value === 'false' || value === false) return false;
-  return undefined;
+
+  return value;
 };
 
-const toNumber = ({ value }: { value: any }): number | undefined => {
-  if (value === '' || value === null || value === undefined) {
-    return undefined;
+const toNumber = ({ value }: { value: unknown }): unknown => {
+  if (typeof value === 'string' && value.trim() !== '') {
+    return Number(value);
   }
 
-  const num = Number(value);
-  return isNaN(num) ? undefined : num;
+  return value;
 };
 
+// Dữ liệu tìm kiếm, lọc, sắp xếp và phân trang sản phẩm.
 export class SearchProductDto {
   @IsOptional()
   @IsString()
@@ -34,13 +36,13 @@ export class SearchProductDto {
 
   @IsOptional()
   @Transform(toNumber)
-  @IsNumber()
+  @IsInt()
   @Min(1, VALIDATION_LIMITS.min)
   page?: number = 1;
 
   @IsOptional()
   @Transform(toNumber)
-  @IsNumber()
+  @IsInt()
   @Min(1, VALIDATION_LIMITS.min)
   @Max(100, VALIDATION_LIMITS.max)
   limit?: number = 20;
