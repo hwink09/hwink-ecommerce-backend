@@ -9,6 +9,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { VALIDATION_LIMITS } from '../../../shared/constants/validation-messages';
 import { SortBy } from '../../../shared/types/sort-by.enum';
 
 const toBoolean = ({ value }: { value: unknown }): boolean | undefined => {
@@ -34,14 +35,14 @@ export class SearchProductDto {
   @IsOptional()
   @Transform(toNumber)
   @IsNumber()
-  @Min(1)
+  @Min(1, VALIDATION_LIMITS.min)
   page?: number = 1;
 
   @IsOptional()
   @Transform(toNumber)
   @IsNumber()
-  @Min(1)
-  @Max(100)
+  @Min(1, VALIDATION_LIMITS.min)
+  @Max(100, VALIDATION_LIMITS.max)
   limit?: number = 20;
 
   @IsOptional()
@@ -51,13 +52,13 @@ export class SearchProductDto {
   @IsOptional()
   @Transform(toNumber)
   @IsNumber()
-  @Min(0)
+  @Min(0, VALIDATION_LIMITS.min)
   minPrice?: number;
 
   @IsOptional()
   @Transform(toNumber)
   @IsNumber()
-  @Min(0)
+  @Min(0, VALIDATION_LIMITS.min)
   maxPrice?: number;
 
   @IsOptional()

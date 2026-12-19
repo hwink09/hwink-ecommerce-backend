@@ -5,6 +5,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { ERROR_MESSAGES } from '../../shared/constants/error-messages';
 import { UserRole } from '../../shared/types/user-role.enum';
 import { ROLES_KEY } from '../decorators/role.decorator';
 import { AuthenticatedRequest } from './auth.guard';
@@ -31,12 +32,12 @@ export class RolesGuard implements CanActivate {
 
     // Nếu user chưa đăng nhập hoặc không có thông tin role, chặn truy cập
     if (!user || !user.role) {
-      throw new ForbiddenException('Bạn không có quyền truy cập');
+      throw new ForbiddenException(ERROR_MESSAGES.auth.forbidden);
     }
 
     // 3. Kiểm tra xem role của user có nằm trong danh sách các role được phép hay không
     if (!requiredRoles.includes(user.role)) {
-      throw new ForbiddenException('Bạn không có quyền truy cập');
+      throw new ForbiddenException(ERROR_MESSAGES.auth.forbidden);
     }
 
     // Nếu thỏa mãn tất cả điều kiện, cho phép request được tiếp tục

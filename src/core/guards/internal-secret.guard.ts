@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Request } from 'express';
+import { ERROR_MESSAGES } from '../../shared/constants/error-messages';
 import { verifyInternalSecret } from '../../shared/utils/internal-secret.util';
 
 @Injectable()
@@ -19,7 +20,7 @@ export class InternalSecretGuard implements CanActivate {
     const expected = this.configService.get<string>('INTERNAL_API_SECRET');
 
     if (!verifyInternalSecret(provided, expected)) {
-      throw new UnauthorizedException('Invalid internal secret!');
+      throw new UnauthorizedException(ERROR_MESSAGES.auth.invalidSecret);
     }
 
     return true;

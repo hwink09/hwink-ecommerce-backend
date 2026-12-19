@@ -6,6 +6,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
+import { ERROR_MESSAGES } from '../../shared/constants/error-messages';
 import { ResEx } from '../../swagger/response-examples';
 import { UserResponseDto } from '../user/dto/user-response.dto';
 import { User } from '../user/entities/user.entity';
@@ -51,9 +52,15 @@ export class AuthController {
     operationId: 'auth_get_me',
   })
   @ApiOkResponse({
-    description:
-      'Ví dụ khi đã đăng nhập; Khi không có session trả authenticated: false',
-    schema: { example: ResEx.auth.me },
+    description: 'Trạng thái đăng nhập hiện tại',
+    content: {
+      'application/json': {
+        examples: {
+          authenticated: { value: ResEx.auth.me },
+          unauthenticated: { value: ResEx.auth.unauthenticated },
+        },
+      },
+    },
   })
   async getCurrentUser(@Req() req: any) {
     const session = await this.sessionFromRequest(req);
@@ -62,7 +69,7 @@ export class AuthController {
       return {
         success: false,
         authenticated: false,
-        message: 'Not authenticated',
+        message: ERROR_MESSAGES.auth.unauthenticated,
         user: null,
       };
     }

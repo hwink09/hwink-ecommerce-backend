@@ -14,6 +14,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { VALIDATION_LIMITS } from '../../../shared/constants/validation-messages';
 
 class CreateProductOptionValueDto {
   @IsString()
@@ -73,7 +74,7 @@ export class CreateProductVariantDto {
   sku: string;
 
   @IsNumber()
-  @Min(0)
+  @Min(0, VALIDATION_LIMITS.min)
   @IsOptional()
   price?: number;
 
@@ -82,7 +83,7 @@ export class CreateProductVariantDto {
   compareAtPrice?: number;
 
   @IsInt()
-  @Min(0)
+  @Min(0, VALIDATION_LIMITS.min)
   @IsOptional()
   stockQuantity?: number;
 
@@ -115,7 +116,7 @@ export class CreateProductDto {
 
   @IsString()
   @IsNotEmpty()
-  @MaxLength(255)
+  @MaxLength(255, VALIDATION_LIMITS.maxLength)
   name: string;
 
   @IsString()
@@ -131,17 +132,17 @@ export class CreateProductDto {
   description?: string;
 
   @IsNumber()
-  @Min(0)
+  @Min(0, VALIDATION_LIMITS.min)
   price: number;
 
   @IsOptional()
   @IsNumber()
-  @Min(0)
+  @Min(0, VALIDATION_LIMITS.min)
   compareAtPrice?: number;
 
   @IsOptional()
   @IsInt()
-  @Min(0)
+  @Min(0, VALIDATION_LIMITS.min)
   stockQuantity?: number;
 
   @IsString()
@@ -158,7 +159,7 @@ export class CreateProductDto {
 
   @IsOptional()
   @IsNumber()
-  @Min(0)
+  @Min(0, VALIDATION_LIMITS.min)
   weight?: number;
 
   @IsArray()
