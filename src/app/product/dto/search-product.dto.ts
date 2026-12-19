@@ -3,72 +3,77 @@ import {
   IsBoolean,
   IsEnum,
   IsInt,
-  IsNumber,
-  IsOptional,
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
+  ValidateBy,
+  ValidateIf,
 } from 'class-validator';
 import { VALIDATION_LIMITS } from '../../../shared/constants/validation-messages';
 import { SortBy } from '../../../shared/types/sort-by.enum';
+import { isProductDecimal } from '../../../shared/utils/product-price.util';
+import {
+  toQueryBoolean,
+  toQueryInteger,
+  toQueryNumber,
+  toQueryString,
+} from '../../../shared/utils/query-transform.util';
 
-const toBoolean = ({ value }: { value: unknown }): unknown => {
-  if (value === 'true' || value === true) return true;
-  if (value === 'false' || value === false) return false;
-
-  return value;
-};
-
-const toNumber = ({ value }: { value: unknown }): unknown => {
-  if (typeof value === 'string' && value.trim() !== '') {
-    return Number(value);
-  }
-
-  return value;
-};
+function IsProductDecimal() {
+  return ValidateBy({
+    name: 'isProductDecimal',
+    validator: { validate: isProductDecimal },
+  });
+}
 
 // Dữ liệu tìm kiếm, lọc, sắp xếp và phân trang sản phẩm.
 export class SearchProductDto {
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(toQueryString)
   @IsString()
+  @MaxLength(255, VALIDATION_LIMITS.maxLength)
   query?: string;
 
-  @IsOptional()
-  @Transform(toNumber)
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(toQueryInteger)
   @IsInt()
   @Min(1, VALIDATION_LIMITS.min)
+  @Max(2147483647, VALIDATION_LIMITS.max)
   page?: number = 1;
 
-  @IsOptional()
-  @Transform(toNumber)
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(toQueryInteger)
   @IsInt()
   @Min(1, VALIDATION_LIMITS.min)
   @Max(100, VALIDATION_LIMITS.max)
   limit?: number = 20;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(toQueryString)
   @IsUUID()
   categoryId?: string;
 
-  @IsOptional()
-  @Transform(toNumber)
-  @IsNumber()
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(toQueryNumber)
+  @IsProductDecimal()
   @Min(0, VALIDATION_LIMITS.min)
   minPrice?: number;
 
-  @IsOptional()
-  @Transform(toNumber)
-  @IsNumber()
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(toQueryNumber)
+  @IsProductDecimal()
   @Min(0, VALIDATION_LIMITS.min)
   maxPrice?: number;
 
-  @IsOptional()
-  @Transform(toBoolean)
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(toQueryBoolean)
   @IsBoolean()
   isActive?: boolean = true;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(toQueryString)
   @IsEnum(SortBy)
   sortBy?: SortBy = SortBy.RELEVANCE;
 }
