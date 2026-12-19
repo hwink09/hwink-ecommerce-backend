@@ -1,9 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { Repository, SelectQueryBuilder } from 'typeorm';
+import { ERROR_MESSAGES } from '../../shared/constants/error-messages';
 import { SortBy } from '../../shared/types/sort-by.enum';
+import { isProductDecimal } from '../../shared/utils/product-price.util';
+import { ProductVariant } from './entities/product-variant.entity';
 import { Product } from './entities/product.entity';
+import { VariantOptionValue } from './entities/variant-option-value.entity';
 
 export interface ProductSearchBody {
   id: string;
@@ -11,6 +15,11 @@ export interface ProductSearchBody {
   slug: string;
   shortDescription: string;
   description: string;
+  basePrice: number;
+  displayPrice: number;
+  productStockQuantity: number;
+  availableStockQuantity: number;
+  hasVariants: boolean;
   price: number;
   compareAtPrice: number | null;
   stockQuantity: number;
@@ -32,6 +41,10 @@ export interface SearchResult {
   totalPages: number;
 }
 
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
 @Injectable()
 export class ProductSearchService {
   constructor(
@@ -42,18 +55,48 @@ export class ProductSearchService {
     this.logger.setContext(ProductSearchService.name);
   }
 
+  // Xây dựng biểu thức SQL xác định giá hiển thị của sản phẩm.
+  private getDisplayPriceExpression(
+    queryBuilder: SelectQueryBuilder<Product>,
+  ): string {
+    const modifierQuery = queryBuilder
+      .subQuery()
+      .select('COALESCE(SUM(ov.priceModifier), 0)')
+      .from(VariantOptionValue, 'link')
+      .innerJoin('link.optionValue', 'ov')
+      .where('link.variantId = v.id')
+      .getQuery();
+
+    const variantPriceQuery = queryBuilder
+      .subQuery()
+      .select(`MIN(COALESCE(v.price, p.price + ${modifierQuery}))`)
+      .from(ProductVariant, 'v')
+      .where('v.productId = p.id')
+      .andWhere('v.isActive = true')
+      .getQuery();
+
+    return `
+    CASE
+      WHEN p.hasVariants = true
+      THEN COALESCE(${variantPriceQuery}, p.price)
+      ELSE p.price
+    END
+  `;
+  }
+
   // Xử lý logic sắp xếp danh sách sản phẩm theo các tiêu chí khác nhau
   private applySorting(
     queryBuilder: SelectQueryBuilder<Product>,
     sortBy: SortBy,
+
     query?: string,
   ): void {
     switch (sortBy) {
       case SortBy.PRICE_ASC:
-        queryBuilder.orderBy('p.price', 'ASC');
+        queryBuilder.orderBy('display_price', 'ASC');
         break;
       case SortBy.PRICE_DESC:
-        queryBuilder.orderBy('p.price', 'DESC');
+        queryBuilder.orderBy('display_price', 'DESC');
         break;
       case SortBy.RATING_DESC:
         queryBuilder.orderBy('p.ratingAverage', 'DESC');
@@ -75,33 +118,66 @@ export class ProductSearchService {
         break;
       case SortBy.RELEVANCE:
         // Sắp xếp theo độ liên quan của từ khóa tìm kiếm
-        if (query && query.trim()) {
-          const normalizedQuery = query.trim().toLowerCase();
+        if (query) {
           queryBuilder
             .orderBy(
               `CASE
                 WHEN LOWER(p.name) = LOWER(:exactQuery) THEN 1
-                WHEN LOWER(p.name) LIKE :startQuery THEN 2
+                WHEN p.name ILIKE :startQuery THEN 2
                 WHEN LOWER(p.sku) = LOWER(:exactQuery) THEN 3
                 WHEN LOWER(c.name) = LOWER(:exactQuery) THEN 4
-                WHEN LOWER(p.shortDescription) LIKE :startQuery THEN 5
+                WHEN p.shortDescription ILIKE :startQuery THEN 5
                 ELSE 6
               END`,
               'ASC',
             )
             .addOrderBy('p.name', 'ASC')
-            .setParameter('exactQuery', normalizedQuery)
-            .setParameter('startQuery', `${normalizedQuery}%`);
+            .setParameter('exactQuery', query)
+            .setParameter('startQuery', escapeLike(query) + '%');
         } else {
           queryBuilder.orderBy('p.createdAt', 'DESC');
         }
         break;
     }
+    queryBuilder.addOrderBy('p.id', 'ASC');
   }
 
-  // Map dữ liệu từ Product Entity sang định dạng trả về (DTO)
-  private transformToSearchBody(products: Product[]): ProductSearchBody[] {
-    return products.map((product) => ({
+  private listingQuery() {
+    const builder = this.productRepository
+      .createQueryBuilder('p')
+      .leftJoinAndSelect('p.category', 'c');
+    const displayPrice = this.getDisplayPriceExpression(builder);
+    const stock = builder
+      .subQuery()
+      .select('COALESCE(SUM(v.stockQuantity), 0)')
+      .from(ProductVariant, 'v')
+      .where('v.productId = p.id')
+      .andWhere('v.isActive = true')
+      .getQuery();
+
+    builder
+      .addSelect(displayPrice, 'display_price')
+      .addSelect(
+        `CASE WHEN p.hasVariants THEN ${stock} ELSE p.stockQuantity END`,
+        'available_stock',
+      );
+    return { builder, displayPrice };
+  }
+
+  private async getProducts(
+    builder: SelectQueryBuilder<Product>,
+  ): Promise<ProductSearchBody[]> {
+    // Chỉ join danh mục nên mỗi sản phẩm tương ứng đúng một dòng SQL.
+    const { entities, raw } = await builder.getRawAndEntities<{
+      display_price: string;
+      available_stock: string;
+    }>();
+    return entities.map((product, index) => ({
+      basePrice: product.price,
+      displayPrice: Number(raw[index].display_price),
+      productStockQuantity: product.stockQuantity,
+      availableStockQuantity: Number(raw[index].available_stock),
+      hasVariants: product.hasVariants,
       id: product.id,
       name: product.name,
       slug: product.slug,
@@ -144,58 +220,43 @@ export class ProductSearchService {
       sortBy = SortBy.RELEVANCE,
     } = options;
 
-    // Khởi tạo truy vấn: p = product, c = category
-    const queryBuilder = this.productRepository
-      .createQueryBuilder('p')
-      .leftJoinAndSelect('p.category', 'c');
-
-    // 1. Tìm kiếm theo từ khóa (Text Search)
-    if (query && query.trim()) {
-      // Escape ký tự đặc biệt để tránh SQL Injection
-      const safeQuery = query.trim().toLowerCase().replace(/[%_]/g, '\\$&');
-      const searchTerm = `%${safeQuery}%`;
-
-      queryBuilder.andWhere(
-        '(LOWER(p.name) LIKE :searchTerm OR ' +
-          'LOWER(p.shortDescription) LIKE :searchTerm OR ' +
-          'LOWER(p.description) LIKE :searchTerm OR ' +
-          'LOWER(p.sku) LIKE :searchTerm OR ' +
-          'LOWER(c.name) LIKE :searchTerm)',
-        { searchTerm },
+    for (const price of [minPrice, maxPrice]) {
+      if (price !== undefined && (!isProductDecimal(price) || price < 0)) {
+        throw new BadRequestException(ERROR_MESSAGES.product.invalidDecimal);
+      }
+    }
+    if (
+      minPrice !== undefined &&
+      maxPrice !== undefined &&
+      minPrice > maxPrice
+    ) {
+      throw new BadRequestException(
+        'Giá tối thiểu không được lớn hơn giá tối đa.',
       );
     }
 
-    // 2. Lọc theo trạng thái
-    if (isActive !== undefined) {
-      queryBuilder.andWhere('p.isActive = :isActive', { isActive });
+    const { builder, displayPrice } = this.listingQuery();
+    builder.where('p.isActive = :isActive', { isActive });
+    const keyword = query?.trim();
+    if (keyword) {
+      builder.andWhere(
+        `(p.name ILIKE :term OR p.shortDescription ILIKE :term OR
+          p.description ILIKE :term OR p.sku ILIKE :term OR c.name ILIKE :term)`,
+        { term: '%' + escapeLike(keyword) + '%' },
+      );
     }
+    if (categoryId)
+      builder.andWhere('p.categoryId = :categoryId', { categoryId });
+    if (minPrice !== undefined)
+      builder.andWhere(`${displayPrice} >= :minPrice`, { minPrice });
+    if (maxPrice !== undefined)
+      builder.andWhere(`${displayPrice} <= :maxPrice`, { maxPrice });
 
-    // 3. Lọc theo danh mục
-    if (categoryId) {
-      queryBuilder.andWhere('p.categoryId = :categoryId', { categoryId });
-    }
-
-    // 4. Lọc khoảng giá
-    if (minPrice !== undefined) {
-      queryBuilder.andWhere('p.price >= :minPrice', { minPrice });
-    }
-    if (maxPrice !== undefined) {
-      queryBuilder.andWhere('p.price <= :maxPrice', { maxPrice });
-    }
-
-    // 5. Áp dụng điều kiện sắp xếp
-    this.applySorting(queryBuilder, sortBy, query);
-
-    // 6. Tính toán và áp dụng phân trang (Pagination)
-    const offset = (page - 1) * limit;
-    queryBuilder.skip(offset).take(limit);
-
-    // 7. Thực thi truy vấn (Lấy danh sách và đếm tổng số bản ghi)
-    const [products, total] = await queryBuilder.getManyAndCount();
-
-    // 8. Trả về format dữ liệu cuối cùng
+    const total = await builder.getCount();
+    this.applySorting(builder, sortBy, keyword);
+    builder.offset((page - 1) * limit).limit(limit);
     return {
-      products: this.transformToSearchBody(products),
+      products: await this.getProducts(builder),
       total,
       page,
       limit,
@@ -209,22 +270,17 @@ export class ProductSearchService {
     size: number = 5,
   ): Promise<Array<{ name: string; slug: string }>> {
     try {
-      if (!query || !query.trim()) {
-        return [];
-      }
-
-      // Escape ký tự đặc biệt để chống lỗi SQL Injection với LIKE
-      const safeQuery = query.trim().toLowerCase().replace(/[%_]/g, '\\$&');
-      // Gợi ý thường dùng match từ đầu chuỗi (ví dụ: gõ "ip" -> ra "iphone")
-      const searchTerm = `${safeQuery}%`;
-
+      const keyword = query?.trim();
+      if (!keyword) return [];
+      const searchTerm = escapeLike(keyword) + '%';
       const products = await this.productRepository
         .createQueryBuilder('p')
         .select(['p.name', 'p.slug'])
         .where('p.isActive = :isActive', { isActive: true })
-        .andWhere('LOWER(p.name) LIKE :searchTerm', { searchTerm })
+        .andWhere('p.name ILIKE :searchTerm', { searchTerm })
         .orderBy('p.viewCount', 'DESC') // Ưu tiên gợi ý sản phẩm có lượt xem cao
         .addOrderBy('p.name', 'ASC')
+        .addOrderBy('p.id', 'ASC')
         .limit(size)
         .getMany();
 
@@ -242,30 +298,19 @@ export class ProductSearchService {
     }
   }
 
-  // Lấy danh sách sản phẩm nổi bật (Featured)
   async getFeatured(limit = 8): Promise<ProductSearchBody[]> {
-    const products = await this.productRepository
-      .createQueryBuilder('p')
-      .leftJoinAndSelect('p.category', 'c')
-      .where('p.isFeatured = :featured', { featured: true })
-      .andWhere('p.isActive = :isActive', { isActive: true })
-      .orderBy('p.createdAt', 'DESC') // Ưu tiên các sản phẩm nổi bật mới được tạo
-      .take(limit)
-      .getMany();
-
-    return this.transformToSearchBody(products);
+    return this.latestProducts(limit, true);
   }
 
-  // Lấy danh sách sản phẩm mới nhất (Landing)
   async getLanding(limit = 8): Promise<ProductSearchBody[]> {
-    const products = await this.productRepository
-      .createQueryBuilder('p')
-      .leftJoinAndSelect('p.category', 'c')
-      .where('p.isActive = :isActive', { isActive: true })
-      .orderBy('p.createdAt', 'DESC') // Sắp xếp giảm dần theo ngày tạo (mới nhất lên đầu)
-      .take(limit)
-      .getMany();
+    return this.latestProducts(limit, false);
+  }
 
-    return this.transformToSearchBody(products);
+  private latestProducts(limit: number, featuredOnly: boolean) {
+    const { builder } = this.listingQuery();
+    builder.where('p.isActive = true');
+    if (featuredOnly) builder.andWhere('p.isFeatured = true');
+    this.applySorting(builder, SortBy.CREATED_DESC);
+    return this.getProducts(builder.limit(limit));
   }
 }
