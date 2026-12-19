@@ -279,15 +279,14 @@ export class ProductService {
       }
       comboSeen.add(comboKey);
 
-      for (const optionValueId of optionValueIds) { 
+      for (const optionValueId of optionValueIds) {
         await manager.save(
           VariantOptionValue,
           manager.create(VariantOptionValue, {
             variantId: savedVariant.id,
             optionValueId,
-          })
-        )
-
+          }),
+        );
       }
     }
   }
