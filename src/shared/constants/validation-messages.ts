@@ -10,6 +10,8 @@ const rules = {
   isString: 'phải là chuỗi ký tự.',
   isNotEmpty: 'không được để trống.',
   isNumber: 'phải là số.',
+  isProductDecimal:
+    'phải là số có tối đa 16 chữ số phần nguyên và 2 chữ số thập phân.',
   isInt: 'phải là số nguyên.',
   isBoolean: 'phải là true hoặc false.',
   isUuid: 'phải là UUID hợp lệ.',

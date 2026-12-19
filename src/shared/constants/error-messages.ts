@@ -32,19 +32,40 @@ export const ERROR_MESSAGES = {
     slugExists: 'Slug sản phẩm đã tồn tại.',
     skuExists: 'SKU sản phẩm đã tồn tại.',
     categoryNotFound: 'Danh mục được chọn không tồn tại.',
-    optionsRequired: 'Sản phẩm có biến thể phải có ít nhất một thuộc tính.',
+    optionsRequired: 'Sản phẩm có biến thể phải có ít nhất một tùy chọn.',
+    variantsRequired: 'Sản phẩm có tùy chọn phải có ít nhất một biến thể.',
+    variantStructureNull: 'options và variants không được là null.',
+    variantStructureIncomplete:
+      'Khi cập nhật biến thể, phải gửi cả options và variants.',
+    duplicateData: 'Dữ liệu sản phẩm bị trùng lặp.',
+    invalidAttributes: 'Danh sách thuộc tính sản phẩm không hợp lệ.',
+    stockRequired:
+      'Phải nhập số lượng tồn kho khi chuyển sang sản phẩm không có biến thể.',
+    invalidDecimal:
+      'Giá trị tiền tệ vượt giới hạn hoặc không thể biểu diễn chính xác.',
+    invalidAttribute: (position: number) =>
+      `Tên và giá trị của thuộc tính thứ ${position} không được để trống.`,
+    invalidUpdateData:
+      'Các trường bắt buộc của sản phẩm không được nhận giá trị null.',
   },
   variant: {
     duplicateSku: 'SKU của các biến thể không được trùng nhau.',
+    skuExists: (sku: string) => `SKU biến thể "${sku}" đã tồn tại.`,
+    duplicateOptionName: (name: string) =>
+      `Tùy chọn "${name}" đã bị trùng lặp.`,
+    duplicateOptionValue: (option: string, value: string) =>
+      `Giá trị "${value}" bị trùng lặp trong tùy chọn "${option}".`,
+    invalidPrice: (sku: string) =>
+      `Giá bán của biến thể "${sku}" không hợp lệ.`,
     unknownOption: (sku: string, option: string) =>
-      `Biến thể "${sku}" sử dụng thuộc tính "${option}" không tồn tại.`,
+      `Biến thể "${sku}" sử dụng tùy chọn "${option}" không tồn tại.`,
     unknownValue: (sku: string, option: string, value: string) =>
-      `Giá trị "${value}" của biến thể "${sku}" không hợp lệ cho thuộc tính "${option}".`,
+      `Giá trị "${value}" của biến thể "${sku}" không hợp lệ cho tùy chọn "${option}".`,
     duplicateOption: (sku: string, option: string) =>
-      `Biến thể "${sku}" không được chọn thuộc tính "${option}" nhiều lần.`,
+      `Biến thể "${sku}" không được chọn tùy chọn "${option}" nhiều lần.`,
     invalidSelection: (sku: string) =>
-      `Biến thể "${sku}" phải chọn đúng một giá trị cho mỗi thuộc tính.`,
+      `Biến thể "${sku}" phải chọn đúng một giá trị cho mỗi tùy chọn.`,
     duplicateCombination: (sku: string) =>
-      `Biến thể "${sku}" có tổ hợp thuộc tính trùng với biến thể khác.`,
+      `Biến thể "${sku}" có tổ hợp tùy chọn trùng với biến thể khác.`,
   },
 } as const;

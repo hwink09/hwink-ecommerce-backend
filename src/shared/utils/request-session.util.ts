@@ -28,7 +28,7 @@ export function extractBearerToken(
   // Thử giải mã URL-encoded (nếu client có mã hóa token trước khi gửi)
   try {
     return decodeURIComponent(t);
-  } catch (error) {
+  } catch {
     // Nếu giải mã lỗi thì giữ nguyên chuỗi token ban đầu
     return t;
   }

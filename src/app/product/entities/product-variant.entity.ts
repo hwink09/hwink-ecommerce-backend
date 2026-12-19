@@ -1,4 +1,3 @@
-
 import {
   Column,
   Entity,
@@ -12,6 +11,7 @@ import { nullableDecimalColumn } from '../../../shared/utils/decimal-column.tran
 import { Product } from './product.entity';
 import { VariantOptionValue } from './variant-option-value.entity';
 
+// Biến thể sản phẩm với thông tin bán hàng và tồn kho riêng.
 @Entity()
 export class ProductVariant extends BaseUuidEntity {
   @Index()

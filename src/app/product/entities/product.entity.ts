@@ -14,9 +14,11 @@ import {
   nullableDecimalColumn,
 } from '../../../shared/utils/decimal-column.transformer';
 import { Category } from '../../category/entities/category.entity';
+import { ProductAttribute } from './product-attribute.entity';
 import { ProductOption } from './product-option.entity';
 import { ProductVariant } from './product-variant.entity';
 
+// Thông tin chung và trạng thái của sản phẩm.
 @Index('idx_product_featured', ['isFeatured'], {
   where:
     '"is_featured" = true AND "is_active" = true AND "deleted_at" IS NULL ',
@@ -45,22 +47,22 @@ export class Product extends BaseUuidEntity {
   @Column(nullableDecimalColumn)
   compareAtPrice: number | null;
 
-  @Column({ default: 0 })
+  @Column({ type: 'int', default: 0 })
   stockQuantity: number;
 
-  @Column({ unique: true })
+  @Column({ type: 'varchar', length: 255, unique: true })
   sku: string;
 
-  @Column({ default: true })
+  @Column({ type: 'boolean', default: true })
   isActive: boolean;
 
-  @Column({ default: false })
+  @Column({ type: 'boolean', default: false })
   isFeatured: boolean;
 
-  @Column({ default: false })
+  @Column({ type: 'boolean', default: false })
   hasVariants: boolean;
 
-  @Column({ default: 0 })
+  @Column({ type: 'int', default: 0 })
   viewCount: number;
 
   @Column({
@@ -72,7 +74,7 @@ export class Product extends BaseUuidEntity {
   })
   ratingAverage: number;
 
-  @Column({ default: 0 })
+  @Column({ type: 'int', default: 0 })
   reviewCount: number;
 
   @Column(nullableDecimalColumn)
@@ -91,5 +93,7 @@ export class Product extends BaseUuidEntity {
 
   @OneToMany(() => ProductOption, (option) => option.product)
   options: ProductOption[];
- 
+
+  @OneToMany(() => ProductAttribute, (attribute) => attribute.product)
+  attributes: ProductAttribute[];
 }

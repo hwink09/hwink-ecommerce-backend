@@ -7,9 +7,13 @@ import {
   OneToMany,
 } from 'typeorm';
 import { BaseUuidEntity } from '../../../config/database/base-uuid.entity';
-import { Product } from './product.entity';
 import { ProductOptionValue } from './product-option-value.entity';
+import { Product } from './product.entity';
 
+// Tùy chọn sản phẩm dùng để tạo biến thể.
+@Index('uq_product_option_product_id_name', ['productId', 'name'], {
+  unique: true,
+})
 @Entity()
 export class ProductOption extends BaseUuidEntity {
   @Index()

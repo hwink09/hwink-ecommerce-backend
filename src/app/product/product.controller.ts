@@ -10,9 +10,11 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -22,11 +24,17 @@ import { uuidPipe } from '../../shared/helpers/validation-error';
 import { UserRole } from '../../shared/types/user-role.enum';
 import { errorExample, ResEx } from '../../swagger/response-examples';
 import { CreateProductDto } from './dto/create-product.dto';
+import { ProductListQueryDto } from './dto/product-list-query.dto';
 import { SearchProductDto } from './dto/search-product.dto';
 import { SuggestProductDto } from './dto/suggest-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductSearchService } from './product-search.service';
 import { ProductService } from './product.service';
+
+const productPath = 'product/' + ResEx.product.one.id;
+const adminProductPath = 'product/admin/' + ResEx.product.one.id;
+const invalidLimit = 'Trường "limit" phải nhỏ hơn hoặc bằng 20.';
+const invalidPriceRange = 'Giá tối thiểu không được lớn hơn giá tối đa.';
 
 @ApiTags('Sản phẩm (Product)')
 @Controller('product')
@@ -36,159 +44,258 @@ export class ProductController {
     private readonly productSearchService: ProductSearchService,
   ) {}
 
-  // Tạo sản phẩm mới (Admin only)
   @Post()
-  @ApiResponse(errorExample(401, ERROR_MESSAGES.auth.loginRequired, 'product'))
-  @ApiResponse(errorExample(403, ERROR_MESSAGES.auth.forbidden, 'product'))
-  @ApiResponse(errorExample(409, ERROR_MESSAGES.product.slugExists, 'product'))
   @ApiBearerAuth()
   @RequireRoles(UserRole.ADMIN)
   @ApiOperation({
-    summary: 'Tạo sản phầm mới',
+    summary: 'Tạo sản phẩm (Admin)',
     operationId: 'product_create',
+  })
+  @ApiBody({
+    type: CreateProductDto,
+    examples: { create: { value: ResEx.product.createRequest } },
   })
   @ApiCreatedResponse({
     description: 'Tạo sản phẩm thành công',
     schema: { example: ResEx.product.one },
   })
-  create(@Body() createProductDto: CreateProductDto) {
-    return this.productService.create(createProductDto);
+  @ApiResponse(
+    errorExample(400, ERROR_MESSAGES.product.categoryNotFound, 'product'),
+  )
+  @ApiResponse(errorExample(401, ERROR_MESSAGES.auth.loginRequired, 'product'))
+  @ApiResponse(errorExample(403, ERROR_MESSAGES.auth.forbidden, 'product'))
+  @ApiResponse(errorExample(409, ERROR_MESSAGES.product.slugExists, 'product'))
+  create(@Body() dto: CreateProductDto) {
+    return this.productService.create(dto);
   }
 
-  // Tìm kiếm sản phẩm theo điều kiện (Public)
   @Get('search')
   @ApiOperation({
-    summary: 'Tìm kiếm sản phẩm theo điều kiện',
+    summary: 'Tìm sản phẩm đang hoạt động',
     operationId: 'product_search',
+    description: 'Luôn lọc theo isActive=true, kể cả khi truyền false.',
   })
   @ApiOkResponse({
-    description: 'Ví dụ phản hồi',
+    description: 'Kết quả tìm kiếm công khai theo trang',
     schema: { example: ResEx.product.search },
   })
+  @ApiResponse(errorExample(400, invalidPriceRange, 'product/search'))
   search(@Query() dto: SearchProductDto) {
-    return this.productSearchService.searchProducts(dto.query, {
-      page: dto.page,
-      limit: dto.limit,
-      categoryId: dto.categoryId,
-      minPrice: dto.minPrice,
-      maxPrice: dto.maxPrice,
-      isActive: dto.isActive,
-      sortBy: dto.sortBy,
+    const { query, ...filters } = dto;
+    return this.productSearchService.searchProducts(query, {
+      ...filters,
+      isActive: true,
     });
   }
 
-  // Gọi ý từ khoá tìm kiếm
+  @Get('admin/search')
+  @ApiBearerAuth()
+  @RequireRoles(UserRole.ADMIN)
+  @ApiOperation({
+    summary: 'Tìm sản phẩm theo trạng thái (Admin)',
+    operationId: 'product_admin_search',
+    description:
+      'Không truyền isActive để xem cả hai trạng thái. Dùng false để chỉ xem sản phẩm ngừng hoạt động.',
+  })
+  @ApiOkResponse({
+    description: 'Kết quả tìm kiếm theo trang, ví dụ với isActive=false',
+    schema: { example: ResEx.product.adminSearch },
+  })
+  @ApiResponse(errorExample(400, invalidPriceRange, 'product/admin/search'))
+  @ApiResponse(
+    errorExample(
+      401,
+      ERROR_MESSAGES.auth.loginRequired,
+      'product/admin/search',
+    ),
+  )
+  @ApiResponse(
+    errorExample(403, ERROR_MESSAGES.auth.forbidden, 'product/admin/search'),
+  )
+  searchAdmin(@Query() dto: SearchProductDto) {
+    const { query, ...filters } = dto;
+    return this.productSearchService.searchProducts(query, {
+      ...filters,
+      isActive: filters.isActive ?? null,
+    });
+  }
+
+  @Get('admin/:id')
+  @ApiBearerAuth()
+  @RequireRoles(UserRole.ADMIN)
+  @ApiOperation({
+    summary: 'Xem sản phẩm và tất cả biến thể (Admin)',
+    operationId: 'product_admin_find_one',
+    description: 'Bao gồm sản phẩm ngừng hoạt động. Không tăng lượt xem.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid', example: ResEx.product.one.id })
+  @ApiOkResponse({
+    description: 'Xem sản phẩm và tất cả biến thể',
+    schema: { example: ResEx.product.adminOne },
+  })
+  @ApiResponse(
+    errorExample(400, ERROR_MESSAGES.common.invalidUuid, 'product/admin/abc'),
+  )
+  @ApiResponse(
+    errorExample(401, ERROR_MESSAGES.auth.loginRequired, adminProductPath),
+  )
+  @ApiResponse(
+    errorExample(403, ERROR_MESSAGES.auth.forbidden, adminProductPath),
+  )
+  @ApiResponse(
+    errorExample(404, ERROR_MESSAGES.product.notFound, adminProductPath),
+  )
+  findOneAdmin(@Param('id', uuidPipe) id: string) {
+    return this.productService.findOne(id, 'admin');
+  }
+
   @Get('suggest')
   @ApiOperation({
-    summary: 'Gợi ý từ khóa tìm kiếm',
+    summary: 'Gợi ý tên sản phẩm theo từ khóa',
     operationId: 'product_suggest',
   })
   @ApiOkResponse({
-    description: 'Ví dụ phản hồi',
+    description: 'Gợi ý tên sản phẩm theo từ khóa',
     schema: { example: ResEx.product.suggest },
   })
+  @ApiResponse(
+    errorExample(400, 'Trường "query" không được để trống.', 'product/suggest'),
+  )
   suggest(@Query() dto: SuggestProductDto) {
     return this.productSearchService.suggest(dto.query, dto.size);
   }
 
-  // Sản phẩm nổi bật
   @Get('featured')
   @ApiOperation({
-    summary: 'Sản phẩm nổi bật',
+    summary: 'Danh sách sản phẩm nổi bật',
     operationId: 'product_featured',
   })
   @ApiOkResponse({
-    description: 'Ví dụ phản hồi',
+    description: 'Danh sách sản phẩm nổi bật',
     schema: { example: ResEx.product.list },
   })
-  getFeatured(@Query('limit') limit?: string) {
-    const limitNum = Math.min(Math.max(parseInt(limit || '8', 10) || 8, 1), 20);
-    return this.productSearchService.getFeatured(limitNum);
+  @ApiResponse(errorExample(400, invalidLimit, 'product/featured'))
+  getFeatured(@Query() dto: ProductListQueryDto) {
+    return this.productSearchService.getFeatured(dto.limit);
   }
 
-  // Sản phẩm landing
   @Get('landing')
   @ApiOperation({
-    summary: 'Sản phẩm trang landing',
+    summary: 'Danh sách sản phẩm mới nhất cho trang đích',
     operationId: 'product_landing',
   })
   @ApiOkResponse({
-    description: 'Ví dụ phản hồi',
+    description: 'Danh sách sản phẩm mới nhất cho trang đích',
     schema: { example: ResEx.product.list },
   })
-  getLanding(@Query('limit') limit?: string) {
-    const limitNum = Math.min(Math.max(parseInt(limit || '8', 10) || 8, 1), 20);
-    return this.productSearchService.getLanding(limitNum);
+  @ApiResponse(errorExample(400, invalidLimit, 'product/landing'))
+  getLanding(@Query() dto: ProductListQueryDto) {
+    return this.productSearchService.getLanding(dto.limit);
   }
 
-  // Sản phẩm landing
   @Get(':id/pricing')
   @ApiOperation({
-    summary: 'Giá và tồn kho sản phẩm',
+    summary: 'Giá và tồn kho của sản phẩm đang hoạt động',
     operationId: 'product_find_pricing',
   })
+  @ApiParam({ name: 'id', format: 'uuid', example: ResEx.product.one.id })
   @ApiOkResponse({
-    description: 'Ví dụ phản hồi',
+    description: 'Giá và tồn kho của sản phẩm đang hoạt động',
     schema: { example: ResEx.product.pricing },
   })
-  findPricing(@Param('id', uuidPipe) id: string) {
-    return this.productService.findPricing(id);
-  }
-
-  // Lấy thông tin chi tiết sản phẩm (Public)
-  @Get(':id')
   @ApiResponse(
-    errorExample(400, ERROR_MESSAGES.common.invalidUuid, 'product/abc'),
+    errorExample(400, ERROR_MESSAGES.common.invalidUuid, 'product/abc/pricing'),
   )
   @ApiResponse(
     errorExample(
       404,
       ERROR_MESSAGES.product.notFound,
-      'product/550e8400-e29b-41d4-a716-446655440001',
+      productPath + '/pricing',
     ),
   )
+  findPricing(@Param('id', uuidPipe) id: string) {
+    return this.productService.findPricing(id);
+  }
+
+  @Get(':id')
   @ApiOperation({
-    summary: 'Lấy thông tin chi tiết sản phẩm',
+    summary: 'Xem chi tiết sản phẩm đang hoạt động',
     operationId: 'product_find_one',
+    description:
+      'Chỉ trả về biến thể đang hoạt động và tăng lượt xem khi tìm thấy sản phẩm.',
   })
+  @ApiParam({ name: 'id', format: 'uuid', example: ResEx.product.one.id })
   @ApiOkResponse({
-    description: 'Ví dụ phản hồi',
+    description: 'Xem chi tiết sản phẩm đang hoạt động',
     schema: { example: ResEx.product.one },
   })
+  @ApiResponse(
+    errorExample(400, ERROR_MESSAGES.common.invalidUuid, 'product/abc'),
+  )
+  @ApiResponse(errorExample(404, ERROR_MESSAGES.product.notFound, productPath))
   async findOne(@Param('id', uuidPipe) id: string) {
     const product = await this.productService.findOne(id);
     void this.productService.incrementView(id);
     return product;
   }
 
-  // Cập nhật sản phẩm (Admin only)
   @Patch(':id')
   @ApiBearerAuth()
   @RequireRoles(UserRole.ADMIN)
   @ApiOperation({
-    summary: 'Cập nhật sản phẩm',
+    summary: 'Cập nhật sản phẩm (Admin)',
     operationId: 'product_update',
+    description:
+      'Khi thay đổi cấu trúc biến thể, gửi đồng thời options và variants.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid', example: ResEx.product.one.id })
+  @ApiBody({
+    type: UpdateProductDto,
+    examples: { update: { value: ResEx.product.updateRequest } },
   })
   @ApiOkResponse({
-    description: 'Ví dụ phản hồi',
+    description: 'Cập nhật sản phẩm thành công',
     schema: { example: ResEx.product.one },
   })
+  @ApiResponse(
+    errorExample(
+      400,
+      ERROR_MESSAGES.product.variantStructureIncomplete,
+      productPath,
+    ),
+  )
+  @ApiResponse(
+    errorExample(401, ERROR_MESSAGES.auth.loginRequired, productPath),
+  )
+  @ApiResponse(errorExample(403, ERROR_MESSAGES.auth.forbidden, productPath))
+  @ApiResponse(errorExample(404, ERROR_MESSAGES.product.notFound, productPath))
+  @ApiResponse(
+    errorExample(409, ERROR_MESSAGES.product.slugExists, productPath),
+  )
   update(@Param('id', uuidPipe) id: string, @Body() dto: UpdateProductDto) {
     return this.productService.update(id, dto);
   }
 
-  // Xóa sản phẩm (Admin only)
   @Delete(':id')
   @ApiBearerAuth()
   @RequireRoles(UserRole.ADMIN)
   @ApiOperation({
-    summary: 'Xóa sản phẩm',
+    summary: 'Xóa sản phẩm (Admin)',
     operationId: 'product_remove',
   })
+  @ApiParam({ name: 'id', format: 'uuid', example: ResEx.product.one.id })
   @ApiOkResponse({
-    description: 'Ví dụ phản hồi',
-    schema: { example: { success: true } },
+    description: 'Xóa sản phẩm thành công',
+    schema: { example: ResEx.product.remove },
   })
+  @ApiResponse(
+    errorExample(400, ERROR_MESSAGES.common.invalidUuid, 'product/abc'),
+  )
+  @ApiResponse(
+    errorExample(401, ERROR_MESSAGES.auth.loginRequired, productPath),
+  )
+  @ApiResponse(errorExample(403, ERROR_MESSAGES.auth.forbidden, productPath))
+  @ApiResponse(errorExample(404, ERROR_MESSAGES.product.notFound, productPath))
   remove(@Param('id', uuidPipe) id: string) {
     return this.productService.remove(id);
   }
