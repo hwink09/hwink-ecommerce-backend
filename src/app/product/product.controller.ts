@@ -66,15 +66,29 @@ export class ProductController {
     schema: { example: ResEx.product.search },
   })
   search(@Query() dto: SearchProductDto) {
-    return this.productSearchService.searchProducts(dto.query, {
-      page: dto.page,
-      limit: dto.limit,
-      categoryId: dto.categoryId,
-      minPrice: dto.minPrice,
-      maxPrice: dto.maxPrice,
-      isActive: dto.isActive,
-      sortBy: dto.sortBy,
+    const { query, ...filters } = dto;
+    return this.productSearchService.searchProducts(query, {
+      ...filters,
+      isActive: true,
     });
+  }
+
+  @Get('admin/search')
+  @ApiBearerAuth()
+  @RequireRoles(UserRole.ADMIN)
+  searchAdmin(@Query() dto: SearchProductDto) {
+    const { query, ...filters } = dto;
+    return this.productSearchService.searchProducts(query, {
+      ...filters,
+      isActive: filters.isActive ?? null,
+    });
+  }
+
+  @Get('admin/:id')
+  @ApiBearerAuth()
+  @RequireRoles(UserRole.ADMIN)
+  findOneAdmin(@Param('id', uuidPipe) id: string) {
+    return this.productService.findOne(id, 'admin');
   }
 
   // Gọi ý từ khoá tìm kiếm

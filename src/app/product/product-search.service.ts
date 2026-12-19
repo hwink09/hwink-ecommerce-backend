@@ -206,7 +206,7 @@ export class ProductSearchService {
       categoryId?: string;
       minPrice?: number;
       maxPrice?: number;
-      isActive?: boolean;
+      isActive?: boolean | null;
       sortBy?: SortBy;
     } = {},
   ): Promise<SearchResult> {
@@ -236,7 +236,10 @@ export class ProductSearchService {
     }
 
     const { builder, displayPrice } = this.listingQuery();
-    builder.where('p.isActive = :isActive', { isActive });
+    // Chỉ truy vấn quản trị mới truyền null để lấy cả hai trạng thái.
+    if (isActive !== null) {
+      builder.where('p.isActive = :isActive', { isActive });
+    }
     const keyword = query?.trim();
     if (keyword) {
       builder.andWhere(

@@ -70,7 +70,7 @@ export class SearchProductDto {
   @ValidateIf((_, value) => value !== undefined)
   @Transform(toQueryBoolean)
   @IsBoolean()
-  isActive?: boolean = true;
+  isActive?: boolean;
 
   @ValidateIf((_, value) => value !== undefined)
   @Transform(toQueryString)

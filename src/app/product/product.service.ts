@@ -105,12 +105,12 @@ export class ProductService {
       return product;
     });
 
-    return this.findOne(saved.id);
+    return this.findOne(saved.id, 'admin');
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, scope: 'public' | 'admin' = 'public') {
     const product = await this.productRepository.findOne({
-      where: { id },
+      where: scope === 'admin' ? { id } : { id, isActive: true },
       relations: {
         category: true,
         attributes: true,
@@ -131,6 +131,11 @@ export class ProductService {
       throw new NotFoundException(ERROR_MESSAGES.product.notFound);
     }
 
+    if (scope === 'public') {
+      product.variants = (product.variants ?? []).filter(
+        (variant) => variant.isActive,
+      );
+    }
     return this.toProductDetail(product);
   }
 
@@ -158,7 +163,7 @@ export class ProductService {
   // Lấy thông tin giá bán và tồn kho của sản phẩm.
   async findPricing(id: string) {
     const product = await this.productRepository.findOne({
-      where: { id },
+      where: { id, isActive: true },
       relations: {
         variants: {
           optionValues: {
@@ -172,17 +177,19 @@ export class ProductService {
       throw new NotFoundException(ERROR_MESSAGES.product.notFound);
     }
 
-    const variantPricing = (product.variants ?? []).map((variant) => ({
-      id: variant.id,
-      price: resolveVariantUnitPrice(product, variant),
-      compareAtPrice: variant.compareAtPrice,
-      stockQuantity: variant.stockQuantity,
-      isActive: variant.isActive,
-    }));
-
-    const cheapestVariant = variantPricing
+    const variantPricing = (product.variants ?? [])
       .filter((variant) => variant.isActive)
-      .sort((a, b) => a.price - b.price || a.id.localeCompare(b.id))[0];
+      .map((variant) => ({
+        id: variant.id,
+        price: resolveVariantUnitPrice(product, variant),
+        compareAtPrice: variant.compareAtPrice,
+        stockQuantity: variant.stockQuantity,
+        isActive: variant.isActive,
+      }));
+
+    const cheapestVariant = [...variantPricing].sort(
+      (a, b) => a.price - b.price || a.id.localeCompare(b.id),
+    )[0];
 
     const summary = this.getPriceAndStock(product);
     return {
@@ -333,7 +340,7 @@ export class ProductService {
       }
     });
 
-    return this.findOne(id);
+    return this.findOne(id, 'admin');
   }
 
   async remove(id: string) {
