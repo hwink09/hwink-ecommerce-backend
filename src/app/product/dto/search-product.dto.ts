@@ -1,3 +1,4 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
@@ -30,6 +31,7 @@ function IsProductDecimal() {
 
 // Dữ liệu tìm kiếm, lọc, sắp xếp và phân trang sản phẩm.
 export class SearchProductDto {
+  @ApiPropertyOptional({ example: 'iPhone' })
   @ValidateIf((_, value) => value !== undefined)
   @Transform(toQueryString)
   @IsString()
@@ -67,6 +69,10 @@ export class SearchProductDto {
   @Min(0, VALIDATION_LIMITS.min)
   maxPrice?: number;
 
+  @ApiPropertyOptional({
+    description:
+      'Chỉ Admin được lọc theo trạng thái. API công khai luôn trả sản phẩm đang hoạt động.',
+  })
   @ValidateIf((_, value) => value !== undefined)
   @Transform(toQueryBoolean)
   @IsBoolean()

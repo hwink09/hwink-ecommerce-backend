@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsInt,
@@ -16,6 +17,7 @@ import {
 
 // Dữ liệu tìm kiếm gợi ý sản phẩm theo từ khóa.
 export class SuggestProductDto {
+  @ApiProperty({ example: 'iPhone' })
   @Transform(toQueryString)
   @IsString()
   @IsNotEmpty()
