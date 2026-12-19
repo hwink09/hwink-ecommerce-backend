@@ -2,6 +2,7 @@ import { Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from 'typeorm';
 import { ProductOptionValue } from './product-option-value.entity';
 import { ProductVariant } from './product-variant.entity';
 
+// Liên kết biến thể sản phẩm với giá trị tùy chọn.
 @Entity()
 export class VariantOptionValue {
   @PrimaryColumn({ type: 'uuid' })
