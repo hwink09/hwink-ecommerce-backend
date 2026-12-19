@@ -22,6 +22,7 @@ import { uuidPipe } from '../../shared/helpers/validation-error';
 import { UserRole } from '../../shared/types/user-role.enum';
 import { errorExample, ResEx } from '../../swagger/response-examples';
 import { CreateProductDto } from './dto/create-product.dto';
+import { ProductListQueryDto } from './dto/product-list-query.dto';
 import { SearchProductDto } from './dto/search-product.dto';
 import { SuggestProductDto } from './dto/suggest-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -51,8 +52,8 @@ export class ProductController {
     description: 'Tạo sản phẩm thành công',
     schema: { example: ResEx.product.one },
   })
-  create(@Body() createProductDto: CreateProductDto) {
-    return this.productService.create(createProductDto);
+  create(@Body() dto: CreateProductDto) {
+    return this.productService.create(dto);
   }
 
   // Tìm kiếm sản phẩm theo điều kiện (Public)
@@ -115,9 +116,8 @@ export class ProductController {
     description: 'Ví dụ phản hồi',
     schema: { example: ResEx.product.list },
   })
-  getFeatured(@Query('limit') limit?: string) {
-    const limitNum = Math.min(Math.max(parseInt(limit || '8', 10) || 8, 1), 20);
-    return this.productSearchService.getFeatured(limitNum);
+  getFeatured(@Query() dto: ProductListQueryDto) {
+    return this.productSearchService.getFeatured(dto.limit);
   }
 
   // Sản phẩm landing
@@ -130,9 +130,8 @@ export class ProductController {
     description: 'Ví dụ phản hồi',
     schema: { example: ResEx.product.list },
   })
-  getLanding(@Query('limit') limit?: string) {
-    const limitNum = Math.min(Math.max(parseInt(limit || '8', 10) || 8, 1), 20);
-    return this.productSearchService.getLanding(limitNum);
+  getLanding(@Query() dto: ProductListQueryDto) {
+    return this.productSearchService.getLanding(dto.limit);
   }
 
   // Sản phẩm landing

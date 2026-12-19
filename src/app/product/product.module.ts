@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Category } from '../category/entities/category.entity';
+import { ProductAttribute } from './entities/product-attribute.entity';
 import { ProductOptionValue } from './entities/product-option-value.entity';
 import { ProductOption } from './entities/product-option.entity';
 import { ProductVariant } from './entities/product-variant.entity';
@@ -15,6 +16,7 @@ import { ProductService } from './product.service';
     TypeOrmModule.forFeature([
       Product,
       Category,
+      ProductAttribute,
       ProductOption,
       ProductOptionValue,
       ProductVariant,
