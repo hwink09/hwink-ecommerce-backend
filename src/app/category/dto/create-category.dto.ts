@@ -8,16 +8,17 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { VALIDATION_LIMITS } from '../../../shared/constants/validation-messages';
 
 export class CreateCategoryDto {
   @IsString()
   @IsNotEmpty()
-  @MaxLength(100)
+  @MaxLength(100, VALIDATION_LIMITS.maxLength)
   name: string;
 
   @IsString()
   @IsNotEmpty()
-  @MaxLength(100)
+  @MaxLength(100, VALIDATION_LIMITS.maxLength)
   slug: string;
 
   @IsString()
@@ -33,7 +34,7 @@ export class CreateCategoryDto {
   isActive?: boolean;
 
   @IsInt()
-  @Min(0)
+  @Min(0, VALIDATION_LIMITS.min)
   @IsOptional()
   displayOrder?: number;
 }

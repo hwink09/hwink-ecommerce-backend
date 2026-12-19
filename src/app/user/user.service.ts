@@ -1,7 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { apiNotFound } from '../../shared/helpers/api-i18n';
+import { ERROR_MESSAGES } from '../../shared/constants/error-messages';
 import { User } from './entities/user.entity';
 
 @Injectable()
@@ -16,7 +16,8 @@ export class UserService {
       { emailVerified: true },
     );
 
-    if (!res.affected) apiNotFound('errors.common.userNotFound');
+    if (!res.affected)
+      throw new NotFoundException(ERROR_MESSAGES.user.notFound);
 
     return res;
   }

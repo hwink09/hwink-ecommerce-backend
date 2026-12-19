@@ -7,6 +7,7 @@ import {
 import { Request } from 'express';
 import { SessionAuthService } from '../../app/auth/session-auth/session-auth.service';
 import { User } from '../../app/user/entities/user.entity';
+import { ERROR_MESSAGES } from '../../shared/constants/error-messages';
 
 // Mở rộng interface Request mặc định của Express để TypeScript hiểu rằng request có thể chứa thuộc tính `user`
 export interface AuthenticatedRequest extends Request {
@@ -34,6 +35,6 @@ export class AuthGuard implements CanActivate {
     }
 
     // Nếu không tìm thấy user hoặc phiên đăng nhập không hợp lệ, chặn lại và báo lỗi 401 Unauthorized
-    throw new UnauthorizedException('Bạn cần đăng nhập để tiếp tục');
+    throw new UnauthorizedException(ERROR_MESSAGES.auth.loginRequired);
   }
 }

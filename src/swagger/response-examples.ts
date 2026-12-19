@@ -1,18 +1,31 @@
+import { STATUS_CODES } from 'node:http';
+import { ERROR_MESSAGES } from '../shared/constants/error-messages';
+import { buildApiErrorPayload } from '../shared/helpers/api-error-response';
+
+export function errorExample(status: number, message: string, path: string) {
+  const example = buildApiErrorPayload(status, message, STATUS_CODES[status], {
+    requestId: '550e8400-e29b-41d4-a716-446655440000',
+    path: '/api/v1/' + path,
+  });
+  return {
+    status,
+    description: STATUS_CODES[status],
+    schema: { example: { ...example, timestamp: '2026-12-19T03:00:00.000Z' } },
+  };
+}
+
 export const ResEx = {
   auth: {
     verifyEmail: {
       success: true,
       message: 'Email đã được xác minh.',
     },
-    verifyEmailBadRequest: {
+    unauthenticated: {
       success: false,
-      message: 'Token xác minh đã hết hạn',
+      authenticated: false,
+      message: ERROR_MESSAGES.auth.unauthenticated,
+      user: null,
     },
-    verifyEmailNotFound: {
-      success: false,
-      message: 'Không tìm thấy người dùng',
-    },
-
     me: {
       success: true,
       authenticated: true,

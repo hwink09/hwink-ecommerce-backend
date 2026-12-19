@@ -2,15 +2,12 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
 import { DataSource, EntityManager, Not, Repository } from 'typeorm';
-import {
-  apiBadRequest,
-  apiConflict,
-  apiNotFound,
-} from '../../shared/helpers/api-i18n';
+import { ERROR_MESSAGES } from '../../shared/constants/error-messages';
 import { Category } from '../category/entities/category.entity';
 import {
   CreateProductDto,
@@ -45,7 +42,7 @@ export class ProductService {
     });
 
     if (existingSlug) {
-      throw new ConflictException('Slug sản phẩm đã tồn tại.');
+      throw new ConflictException(ERROR_MESSAGES.product.slugExists);
     }
 
     const existingSku = await this.productRepository.findOne({
@@ -53,7 +50,7 @@ export class ProductService {
     });
 
     if (existingSku) {
-      throw new ConflictException('SKU sản phẩm đã tồn tại.');
+      throw new ConflictException(ERROR_MESSAGES.product.skuExists);
     }
 
     const category = await this.categoryRepository.findOne({
@@ -61,7 +58,7 @@ export class ProductService {
     });
 
     if (!category) {
-      throw new BadRequestException('Danh mục sản phẩm không tồn tại.');
+      throw new BadRequestException(ERROR_MESSAGES.product.categoryNotFound);
     }
 
     const saved = await this.dataSource.transaction(async (manager) => {
@@ -69,7 +66,7 @@ export class ProductService {
       const hasVariants = (variants?.length ?? 0) > 0;
 
       if (hasVariants && !options?.length) {
-        throw new BadRequestException('Sản phẩm có biến thể phải có option.');
+        throw new BadRequestException(ERROR_MESSAGES.product.optionsRequired);
       }
 
       const product = await manager.save(
@@ -98,7 +95,7 @@ export class ProductService {
       relations: { category: true },
     });
 
-    if (!product) apiNotFound('Không tìm thấy sản phẩm.');
+    if (!product) throw new NotFoundException(ERROR_MESSAGES.product.notFound);
     return product;
   }
 
@@ -124,7 +121,7 @@ export class ProductService {
         stockQuantity: true,
       },
     });
-    if (!product) apiNotFound('Không tìm thấy sản phẩm');
+    if (!product) throw new NotFoundException(ERROR_MESSAGES.product.notFound);
 
     return {
       price: product.price,
@@ -135,27 +132,28 @@ export class ProductService {
 
   async update(id: string, dto: UpdateProductDto) {
     const product = await this.productRepository.findOne({ where: { id } });
-    if (!product) apiNotFound('Không tìm thấy sản phẩm');
+    if (!product) throw new NotFoundException(ERROR_MESSAGES.product.notFound);
 
     if (dto.slug) {
       const dup = await this.productRepository.findOne({
         where: { slug: dto.slug, id: Not(id) },
       });
-      if (dup) apiConflict('Slug sản phẩm đã tồn tại');
+      if (dup) throw new ConflictException(ERROR_MESSAGES.product.slugExists);
     }
 
     if (dto.sku) {
       const dup = await this.productRepository.findOne({
         where: { sku: dto.sku, id: Not(id) },
       });
-      if (dup) apiConflict('SKU sản phẩm đã tồn tại');
+      if (dup) throw new ConflictException(ERROR_MESSAGES.product.skuExists);
     }
 
     if (dto.categoryId) {
       const category = await this.productRepository.findOne({
         where: { id: dto.categoryId },
       });
-      if (!category) apiBadRequest('Danh mục không tồn tại');
+      if (!category)
+        throw new BadRequestException(ERROR_MESSAGES.product.categoryNotFound);
     }
 
     await this.productRepository.update(id, dto);
@@ -164,7 +162,7 @@ export class ProductService {
 
   async remove(id: string) {
     const product = await this.productRepository.findOne({ where: { id } });
-    if (!product) apiNotFound('Không tìm thấy sản phẩm');
+    if (!product) throw new NotFoundException(ERROR_MESSAGES.product.notFound);
     await this.productRepository.softDelete(id);
     return { success: true };
   }
@@ -215,7 +213,7 @@ export class ProductService {
 
     const skus = variants.map((v) => v.sku);
     if (new Set(skus).size !== skus.length) {
-      throw new BadRequestException('Các biến thể có SKU trùng nhau.');
+      throw new BadRequestException(ERROR_MESSAGES.variant.duplicateSku);
     }
 
     const comboSeen = new Set<string>();
@@ -243,20 +241,24 @@ export class ProductService {
         const valueMap = lookup.get(ref.option);
         if (!valueMap) {
           throw new BadRequestException(
-            `Biến thể "${variant.sku}" tham chiếu đến option không tồn tại: "${ref.option}".`,
+            ERROR_MESSAGES.variant.unknownOption(variant.sku, ref.option),
           );
         }
 
         const optionValueId = valueMap.get(ref.value);
         if (!optionValueId) {
           throw new BadRequestException(
-            `Biến thể "${variant.sku}" tham chiếu đến value không tồn tại: "${ref.value}".`,
+            ERROR_MESSAGES.variant.unknownValue(
+              variant.sku,
+              ref.option,
+              ref.value,
+            ),
           );
         }
 
         if (optionsSeen.has(ref.option)) {
           throw new BadRequestException(
-            `Biến thể "${variant.sku}" tham chiếu đến option "${ref.option}" nhiều lần.`,
+            ERROR_MESSAGES.variant.duplicateOption(variant.sku, ref.option),
           );
         }
         optionsSeen.add(ref.option);
@@ -265,14 +267,14 @@ export class ProductService {
 
       if (optionsSeen.size !== options.length) {
         throw new BadRequestException(
-          `Biến thể "${variant.sku}" phải chọn đúng một value cho mỗi option.`,
+          ERROR_MESSAGES.variant.invalidSelection(variant.sku),
         );
       }
 
       const comboKey = [...optionValueIds].sort().join('|');
       if (comboSeen.has(comboKey)) {
         throw new BadRequestException(
-          `Các biến thể có cùng một tổ hợp option-value: "${variant.sku}".`,
+          ERROR_MESSAGES.variant.duplicateCombination(variant.sku),
         );
       }
       comboSeen.add(comboKey);

@@ -3,10 +3,12 @@ import {
   Catch,
   ExceptionFilter,
   HttpException,
+  HttpStatus,
   Injectable,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { PinoLogger } from 'nestjs-pino';
+import { ERROR_MESSAGES } from '../../shared/constants/error-messages';
 import {
   buildApiErrorPayload,
   extractFromHttpExceptionBody,
@@ -35,26 +37,28 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // HTTP exceptions (NotFoundE, BadRequestE....)
     if (exception instanceof HttpException) {
       const statusCode = exception.getStatus();
-      const rawErrorRespone = exception.getResponse();
+      const body = exception.getResponse();
+      const { message, error } =
+        typeof body === 'string'
+          ? { message: body, error: undefined }
+          : extractFromHttpExceptionBody(body, exception.message);
 
-      if (typeof rawErrorRespone === 'string') {
-        res
-          .status(statusCode)
-          .json(
-            buildApiErrorPayload(statusCode, rawErrorRespone, undefined, ctx),
-          );
-        return;
+      // Phân biệt lỗi từ bộ định tuyến với lỗi 404 do nghiệp vụ trả về.
+      let clientMessage = message;
+      if (statusCode >= HttpStatus.INTERNAL_SERVER_ERROR) {
+        clientMessage = ERROR_MESSAGES.common.internal;
+      } else if (!req.route && statusCode === HttpStatus.BAD_REQUEST) {
+        clientMessage = ERROR_MESSAGES.common.invalidRequest;
+      } else if (
+        statusCode === HttpStatus.NOT_FOUND &&
+        message === `Cannot ${req.method} ${req.originalUrl}`
+      ) {
+        clientMessage = ERROR_MESSAGES.common.routeNotFound;
       }
-
-      //resBody is an object
-      const { message, error } = extractFromHttpExceptionBody(
-        rawErrorRespone,
-        exception.message,
-      );
 
       res
         .status(statusCode)
-        .json(buildApiErrorPayload(statusCode, message, error, ctx));
+        .json(buildApiErrorPayload(statusCode, clientMessage, error, ctx));
       return;
     }
 
@@ -68,7 +72,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       stack: exception instanceof Error ? exception.stack : undefined,
     });
 
-    const payload = payloadFromUnknownException(exception, ctx);
+    const payload = payloadFromUnknownException(ctx);
     res.status(payload.statusCode).json(payload);
     return;
   }

@@ -4,7 +4,6 @@ import {
   Delete,
   Get,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -14,11 +13,14 @@ import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
 import { RequireRoles } from '../../core/decorators/roles-with-guard.decorator';
+import { ERROR_MESSAGES } from '../../shared/constants/error-messages';
+import { uuidPipe } from '../../shared/helpers/validation-error';
 import { UserRole } from '../../shared/types/user-role.enum';
-import { ResEx } from '../../swagger/response-examples';
+import { errorExample, ResEx } from '../../swagger/response-examples';
 import { CreateProductDto } from './dto/create-product.dto';
 import { SearchProductDto } from './dto/search-product.dto';
 import { SuggestProductDto } from './dto/suggest-product.dto';
@@ -36,6 +38,9 @@ export class ProductController {
 
   // Tạo sản phẩm mới (Admin only)
   @Post()
+  @ApiResponse(errorExample(401, ERROR_MESSAGES.auth.loginRequired, 'product'))
+  @ApiResponse(errorExample(403, ERROR_MESSAGES.auth.forbidden, 'product'))
+  @ApiResponse(errorExample(409, ERROR_MESSAGES.product.slugExists, 'product'))
   @ApiBearerAuth()
   @RequireRoles(UserRole.ADMIN)
   @ApiOperation({
@@ -126,12 +131,22 @@ export class ProductController {
     description: 'Ví dụ phản hồi',
     schema: { example: ResEx.product.pricing },
   })
-  findPricing(@Param('id', ParseUUIDPipe) id: string) {
+  findPricing(@Param('id', uuidPipe) id: string) {
     return this.productService.findPricing(id);
   }
 
   // Lấy thông tin chi tiết sản phẩm (Public)
   @Get(':id')
+  @ApiResponse(
+    errorExample(400, ERROR_MESSAGES.common.invalidUuid, 'product/abc'),
+  )
+  @ApiResponse(
+    errorExample(
+      404,
+      ERROR_MESSAGES.product.notFound,
+      'product/550e8400-e29b-41d4-a716-446655440001',
+    ),
+  )
   @ApiOperation({
     summary: 'Lấy thông tin chi tiết sản phẩm',
     operationId: 'product_find_one',
@@ -140,7 +155,7 @@ export class ProductController {
     description: 'Ví dụ phản hồi',
     schema: { example: ResEx.product.one },
   })
-  async findOne(@Param('id', ParseUUIDPipe) id: string) {
+  async findOne(@Param('id', uuidPipe) id: string) {
     const product = await this.productService.findOne(id);
     void this.productService.incrementView(id);
     return product;
@@ -158,10 +173,7 @@ export class ProductController {
     description: 'Ví dụ phản hồi',
     schema: { example: ResEx.product.one },
   })
-  update(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateProductDto,
-  ) {
+  update(@Param('id', uuidPipe) id: string, @Body() dto: UpdateProductDto) {
     return this.productService.update(id, dto);
   }
 
@@ -177,7 +189,7 @@ export class ProductController {
     description: 'Ví dụ phản hồi',
     schema: { example: { success: true } },
   })
-  remove(@Param('id', ParseUUIDPipe) id: string) {
+  remove(@Param('id', uuidPipe) id: string) {
     return this.productService.remove(id);
   }
 }
