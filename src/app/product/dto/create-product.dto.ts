@@ -37,7 +37,7 @@ class CreateProductOptionValueDto {
   metadata?: Record<string, unknown>;
 }
 
-class CreateProductOptionDto {
+export class CreateProductOptionDto {
   @IsString()
   @IsNotEmpty()
   name: string;
@@ -67,7 +67,7 @@ class VariantOptionRefDto {
   value: string;
 }
 
-class CreateProductVariantDto {
+export class CreateProductVariantDto {
   @IsString()
   @IsNotEmpty()
   sku: string;
