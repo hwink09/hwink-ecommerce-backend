@@ -33,6 +33,8 @@ export const ERROR_MESSAGES = {
     skuExists: 'SKU sản phẩm đã tồn tại.',
     categoryNotFound: 'Danh mục được chọn không tồn tại.',
     optionsRequired: 'Sản phẩm có biến thể phải có ít nhất một thuộc tính.',
+    invalidDecimal:
+      'Giá trị tiền tệ vượt giới hạn hoặc không thể biểu diễn chính xác.',
   },
   variant: {
     duplicateSku: 'SKU của các biến thể không được trùng nhau.',
