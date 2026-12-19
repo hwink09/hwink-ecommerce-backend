@@ -1,9 +1,20 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import {
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+} from 'typeorm';
 import { BaseUuidEntity } from '../../../config/database/base-uuid.entity';
 import { nullableDecimalColumn } from '../../../shared/utils/decimal-column.transformer';
-import { VariantOptionValue } from './variant-option-value.entity';
 import { ProductOption } from './product-option.entity';
+import { VariantOptionValue } from './variant-option-value.entity';
 
+// Giá trị cụ thể của tùy chọn sản phẩm.
+@Index('uq_product_option_value_option_id_value', ['optionId', 'value'], {
+  unique: true,
+})
 @Entity()
 export class ProductOptionValue extends BaseUuidEntity {
   @Index()

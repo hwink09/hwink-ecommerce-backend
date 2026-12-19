@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { ERROR_MESSAGES } from '../../shared/constants/error-messages';
 import { THROTTLER_CONFIG } from './throttler.config';
 
 @Module({
@@ -12,6 +13,7 @@ import { THROTTLER_CONFIG } from './throttler.config';
           THROTTLER_CONFIG,
         );
         return {
+          errorMessage: ERROR_MESSAGES.common.tooManyRequests,
           throttlers: [
             {
               name: 'default',

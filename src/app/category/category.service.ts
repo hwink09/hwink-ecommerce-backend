@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Not, Repository } from 'typeorm';
+import { ERROR_MESSAGES } from '../../shared/constants/error-messages';
 import { Product } from '../product/entities/product.entity';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
@@ -26,7 +27,7 @@ export class CategoryService {
     });
 
     if (slugExists) {
-      throw new ConflictException('Slug danh mục đã tồn tại.');
+      throw new ConflictException(ERROR_MESSAGES.category.slugExists);
     }
 
     if (dto.parentId) {
@@ -35,7 +36,7 @@ export class CategoryService {
       });
 
       if (!parent) {
-        throw new BadRequestException('Danh mục cha không tồn tại.');
+        throw new BadRequestException(ERROR_MESSAGES.category.parentNotFound);
       }
     }
 
@@ -57,7 +58,7 @@ export class CategoryService {
     });
 
     if (!category) {
-      throw new NotFoundException('Danh mục không tồn tại.');
+      throw new NotFoundException(ERROR_MESSAGES.category.notFound);
     }
 
     return category;
@@ -67,7 +68,7 @@ export class CategoryService {
     const exists = await this.categoryRepository.findOne({ where: { id } });
 
     if (!exists) {
-      throw new NotFoundException('Danh mục không tồn tại.');
+      throw new NotFoundException(ERROR_MESSAGES.category.notFound);
     }
 
     if (dto.slug) {
@@ -76,13 +77,13 @@ export class CategoryService {
       });
 
       if (duplicate) {
-        throw new ConflictException('Slug danh mục đã tồn tại.');
+        throw new ConflictException(ERROR_MESSAGES.category.slugExists);
       }
     }
 
     if (dto.parentId) {
       if (dto.parentId === id) {
-        throw new BadRequestException('Danh mục cha không thể là chính nó.');
+        throw new BadRequestException(ERROR_MESSAGES.category.selfParent);
       }
 
       const parent = await this.categoryRepository.findOne({
@@ -90,7 +91,7 @@ export class CategoryService {
       });
 
       if (!parent) {
-        throw new BadRequestException('Danh mục cha không tồn tại.');
+        throw new BadRequestException(ERROR_MESSAGES.category.parentNotFound);
       }
     }
 
@@ -102,7 +103,7 @@ export class CategoryService {
     const exists = await this.categoryRepository.findOne({ where: { id } });
 
     if (!exists) {
-      throw new NotFoundException('Danh mục không tồn tại.');
+      throw new NotFoundException(ERROR_MESSAGES.category.notFound);
     }
 
     const childCount = await this.categoryRepository.count({
@@ -110,7 +111,7 @@ export class CategoryService {
     });
 
     if (childCount > 0) {
-      throw new ConflictException('Không thể xóa danh mục có danh mục con.');
+      throw new ConflictException(ERROR_MESSAGES.category.hasChildren);
     }
 
     const productCount = await this.productRepository.count({
@@ -118,7 +119,7 @@ export class CategoryService {
     });
 
     if (productCount > 0) {
-      throw new ConflictException('Không thể xóa danh mục có sản phẩm.');
+      throw new ConflictException(ERROR_MESSAGES.category.hasProducts);
     }
 
     await this.categoryRepository.softDelete(id);

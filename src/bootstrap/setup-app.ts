@@ -4,6 +4,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import { Logger } from 'nestjs-pino';
 import { APP_CONFIG } from '../config/app/app.config';
+import { validationException } from '../shared/helpers/validation-error';
 
 export function setupApp(
   app: NestExpressApplication,
@@ -47,6 +48,7 @@ export function setupApp(
   // Validation pipe configuration
   app.useGlobalPipes(
     new ValidationPipe({
+      exceptionFactory: validationException,
       whitelist: true,
       transform: true,
       transformOptions: { enableImplicitConversion: true },

@@ -4,7 +4,7 @@ import { UpdateProductImageDto } from './dto/update-product-image.dto';
 
 @Injectable()
 export class ProductImageService {
-  create(createProductImageDto: CreateProductImageDto) {
+  create(_createProductImageDto: CreateProductImageDto) {
     return 'This action adds a new productImage';
   }
 
@@ -16,7 +16,7 @@ export class ProductImageService {
     return `This action returns a #${id} productImage`;
   }
 
-  update(id: number, updateProductImageDto: UpdateProductImageDto) {
+  update(id: number, _updateProductImageDto: UpdateProductImageDto) {
     return `This action updates a #${id} productImage`;
   }
 

@@ -1,5 +1,5 @@
 export enum SortBy {
-  RELEVANCE = 'relevance', 
+  RELEVANCE = 'relevance',
   PRICE_ASC = 'price_asc',
   PRICE_DESC = 'price_desc',
   RATING_DESC = 'rating_desc',

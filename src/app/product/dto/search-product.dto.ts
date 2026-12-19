@@ -1,71 +1,85 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
-  IsNumber,
-  IsOptional,
+  IsInt,
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
+  ValidateBy,
+  ValidateIf,
 } from 'class-validator';
+import { VALIDATION_LIMITS } from '../../../shared/constants/validation-messages';
 import { SortBy } from '../../../shared/types/sort-by.enum';
+import { isProductDecimal } from '../../../shared/utils/product-price.util';
+import {
+  toQueryBoolean,
+  toQueryInteger,
+  toQueryNumber,
+  toQueryString,
+} from '../../../shared/utils/query-transform.util';
 
-const toBoolean = ({ value }: { value: unknown }): boolean | undefined => {
-  if (value === 'true' || value === true) return true;
-  if (value === 'false' || value === false) return false;
-  return undefined;
-};
+function IsProductDecimal() {
+  return ValidateBy({
+    name: 'isProductDecimal',
+    validator: { validate: isProductDecimal },
+  });
+}
 
-const toNumber = ({ value }: { value: any }): number | undefined => {
-  if (value === '' || value === null || value === undefined) {
-    return undefined;
-  }
-
-  const num = Number(value);
-  return isNaN(num) ? undefined : num;
-};
-
+// Dữ liệu tìm kiếm, lọc, sắp xếp và phân trang sản phẩm.
 export class SearchProductDto {
-  @IsOptional()
+  @ApiPropertyOptional({ example: 'iPhone' })
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(toQueryString)
   @IsString()
+  @MaxLength(255, VALIDATION_LIMITS.maxLength)
   query?: string;
 
-  @IsOptional()
-  @Transform(toNumber)
-  @IsNumber()
-  @Min(1)
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(toQueryInteger)
+  @IsInt()
+  @Min(1, VALIDATION_LIMITS.min)
+  @Max(2147483647, VALIDATION_LIMITS.max)
   page?: number = 1;
 
-  @IsOptional()
-  @Transform(toNumber)
-  @IsNumber()
-  @Min(1)
-  @Max(100)
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(toQueryInteger)
+  @IsInt()
+  @Min(1, VALIDATION_LIMITS.min)
+  @Max(100, VALIDATION_LIMITS.max)
   limit?: number = 20;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(toQueryString)
   @IsUUID()
   categoryId?: string;
 
-  @IsOptional()
-  @Transform(toNumber)
-  @IsNumber()
-  @Min(0)
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(toQueryNumber)
+  @IsProductDecimal()
+  @Min(0, VALIDATION_LIMITS.min)
   minPrice?: number;
 
-  @IsOptional()
-  @Transform(toNumber)
-  @IsNumber()
-  @Min(0)
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(toQueryNumber)
+  @IsProductDecimal()
+  @Min(0, VALIDATION_LIMITS.min)
   maxPrice?: number;
 
-  @IsOptional()
-  @Transform(toBoolean)
+  @ApiPropertyOptional({
+    description:
+      'Chỉ Admin được lọc theo trạng thái. API công khai luôn trả sản phẩm đang hoạt động.',
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(toQueryBoolean)
   @IsBoolean()
-  isActive?: boolean = true;
+  isActive?: boolean;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(toQueryString)
   @IsEnum(SortBy)
   sortBy?: SortBy = SortBy.RELEVANCE;
 }

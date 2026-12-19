@@ -1,4 +1,6 @@
 import { HttpStatus } from '@nestjs/common';
+import { STATUS_CODES } from 'node:http';
+import { ERROR_MESSAGES } from '../constants/error-messages';
 
 export type ApiErrorPayload = {
   success: false;
@@ -28,7 +30,7 @@ export function buildApiErrorPayload(
     requestId: ctx.requestId,
     timestamp: new Date().toISOString(),
     path: ctx.path,
-    error: error ?? '',
+    error: error || STATUS_CODES[statusCode] || '',
   };
 }
 
@@ -62,27 +64,13 @@ export function extractFromHttpExceptionBody(
   return { message, error };
 }
 
-// Unknown exception
 export function payloadFromUnknownException(
-  exception: unknown,
   ctx: ApiErrorContext,
 ): ApiErrorPayload {
-  // todo: translate err msg
-
-  const prod = process.env.NODE_ENV === 'production';
-  if (exception instanceof Error) {
-    return buildApiErrorPayload(
-      HttpStatus.INTERNAL_SERVER_ERROR,
-      prod ? 'Internal server error' : exception.message,
-      'Internal Server Error',
-      ctx,
-    );
-  }
-
   return buildApiErrorPayload(
     HttpStatus.INTERNAL_SERVER_ERROR,
-    'Internal server error',
-    'Internal Server Error',
+    ERROR_MESSAGES.common.internal,
+    undefined,
     ctx,
   );
 }
