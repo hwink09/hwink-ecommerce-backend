@@ -1,19 +1,13 @@
 import { Controller, Get, Req } from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiOkResponse,
-  ApiOperation,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
 import { ERROR_MESSAGES } from '../../shared/constants/error-messages';
-import { ResEx } from '../../swagger/response-examples';
 import { UserResponseDto } from '../user/dto/user-response.dto';
 import { User } from '../user/entities/user.entity';
 import { UserService } from '../user/user.service';
 import { SessionAuthService } from './session-auth/session-auth.service';
 
-@ApiTags('Xác thực (Auth)')
+@ApiTags('Xác thực')
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -47,21 +41,7 @@ export class AuthController {
 
   @Get('me')
   @ApiBearerAuth()
-  @ApiOperation({
-    summary: 'Lấy thông tin user hiện tại (Bearer hoặc cookie session)',
-    operationId: 'auth_get_me',
-  })
-  @ApiOkResponse({
-    description: 'Trạng thái đăng nhập hiện tại',
-    content: {
-      'application/json': {
-        examples: {
-          authenticated: { value: ResEx.auth.me },
-          unauthenticated: { value: ResEx.auth.unauthenticated },
-        },
-      },
-    },
-  })
+  @ApiOperation({ summary: 'Lấy thông tin người dùng hiện tại' })
   async getCurrentUser(@Req() req: any) {
     const session = await this.sessionFromRequest(req);
 
@@ -83,14 +63,7 @@ export class AuthController {
 
   @Get('session')
   @ApiBearerAuth()
-  @ApiOperation({
-    summary: 'Lấy session (token, hết hạn, user)',
-    operationId: 'auth_get_session',
-  })
-  @ApiOkResponse({
-    description: 'Ví dụ khi có session',
-    schema: { example: ResEx.auth.session },
-  })
+  @ApiOperation({ summary: 'Lấy phiên đăng nhập' })
   async getSession(@Req() req: any) {
     const session = await this.sessionFromRequest(req);
 
@@ -114,14 +87,7 @@ export class AuthController {
 
   @Get('check')
   @ApiBearerAuth()
-  @ApiOperation({
-    summary: 'Kiểm tra đã đăng nhập hay chưa',
-    operationId: 'auth_check',
-  })
-  @ApiOkResponse({
-    description: 'Ví dụ phản hồi',
-    schema: { example: ResEx.auth.check },
-  })
+  @ApiOperation({ summary: 'Kiểm tra trạng thái đăng nhập' })
   async checkAuth(@Req() req: any) {
     const session = await this.sessionFromRequest(req);
 

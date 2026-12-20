@@ -47,6 +47,7 @@ export const ERROR_MESSAGES = {
       `Tên và giá trị của thuộc tính thứ ${position} không được để trống.`,
     invalidUpdateData:
       'Các trường bắt buộc của sản phẩm không được nhận giá trị null.',
+    invalidPriceRange: 'Giá tối thiểu không được lớn hơn giá tối đa.',
   },
   variant: {
     duplicateSku: 'SKU của các biến thể không được trùng nhau.',

@@ -10,5 +10,5 @@ export class ProductListQueryDto {
   @IsInt()
   @Min(1, VALIDATION_LIMITS.min)
   @Max(20, VALIDATION_LIMITS.max)
-  limit?: number = 8;
+  limit: number = 8;
 }
