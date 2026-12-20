@@ -12,18 +12,24 @@ export function isProductDecimal(value: unknown): value is number {
     typeof value !== 'number' ||
     !Number.isFinite(value) ||
     Math.abs(value) >= integerLimit
-  )
+  ) {
     return false;
+  }
+
   const text = String(value);
-  return !text.includes('e') && (text.split('.')[1]?.length ?? 0) <= scale;
+  const decimals = text.split('.')[1]?.length ?? 0;
+
+  return !text.includes('e') && decimals <= scale;
 }
 
-// Tách chữ số để tránh sai số khi nhân số thực với 100.
+// Chuyển giá trị sang đơn vị nhỏ nhất để tránh sai số số thực.
 export function toMinorUnits(value: number): bigint {
   if (!isProductDecimal(value)) {
     throw new BadRequestException(ERROR_MESSAGES.product.invalidDecimal);
   }
+
   const [whole, fraction = ''] = String(value).split('.');
+
   return BigInt(whole + fraction.padEnd(scale, '0'));
 }
 
@@ -33,12 +39,15 @@ export function priceWithModifiers(
 ): number {
   const units = toMinorUnits(basePrice) + modifierUnits;
   const price = Number(`${units}e-${scale}`);
+
   if (toMinorUnits(price) !== units) {
     throw new BadRequestException(ERROR_MESSAGES.product.invalidDecimal);
   }
+
   return price;
 }
 
+// Ưu tiên giá riêng của biến thể, nếu không có thì tính từ giá gốc.
 export function resolveVariantUnitPrice(
   product: Pick<Product, 'price'>,
   variant: ProductVariant | null | undefined,
@@ -46,39 +55,29 @@ export function resolveVariantUnitPrice(
   if (!variant) return product.price;
   if (variant.price != null) return variant.price;
 
-  const modifierUnits = (variant.optionValues ?? []).reduce(
+  const modifiers = (variant.optionValues ?? []).reduce(
     (sum, link) => sum + toMinorUnits(link.optionValue?.priceModifier ?? 0),
     0n,
   );
-  return priceWithModifiers(product.price, modifierUnits);
+
+  return priceWithModifiers(product.price, modifiers);
 }
 
-// Xác định giá hiển thị của sản phẩm trong danh sách.
+// Giá hiển thị là giá thấp nhất trong các biến thể đang hoạt động.
 export function resolveProductListingPrice(product: Product): number {
-  const basePrice = product.price;
+  if (!product.hasVariants) return product.price;
 
-  if (!product.hasVariants) return basePrice;
+  const variants = (product.variants ?? []).filter((v) => v.isActive);
 
-  const activeVariants = (product.variants ?? []).filter(
-    (variant) => variant.isActive,
-  );
+  if (!variants.length) return product.price;
 
-  if (!activeVariants.length) return basePrice;
-
-  return Math.min(
-    ...activeVariants.map((variant) =>
-      resolveVariantUnitPrice(product, variant),
-    ),
-  );
+  return Math.min(...variants.map((v) => resolveVariantUnitPrice(product, v)));
 }
 
-// Xác định tổng tồn kho của sản phẩm.
 export function resolveProductStockQuantity(product: Product): number {
-  if (!product.hasVariants) {
-    return product.stockQuantity;
-  }
+  if (!product.hasVariants) return product.stockQuantity;
 
   return (product.variants ?? [])
-    .filter((variant) => variant.isActive)
-    .reduce((total, variant) => total + variant.stockQuantity, 0);
+    .filter((v) => v.isActive)
+    .reduce((total, v) => total + v.stockQuantity, 0);
 }

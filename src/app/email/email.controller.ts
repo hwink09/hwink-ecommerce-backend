@@ -6,12 +6,12 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ApiExcludeController } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { InternalSecretGuard } from '../../core/guards/internal-secret.guard';
 import { SendAuthEmailDto } from './dto/send-auth-email.dto';
 import { EmailService } from './email.service';
 
-@ApiExcludeController()
+@ApiTags('Email nội bộ')
 @Controller('internal/email')
 @UseGuards(InternalSecretGuard)
 export class InternalEmailController {
@@ -20,6 +20,7 @@ export class InternalEmailController {
   // Gửi email xác thực (Internal only)
   @Post('verification')
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Gửi email xác thực' })
   async sendVerification(@Body() body: SendAuthEmailDto) {
     const sent = await this.emailService.sendVerificationEmail(
       body.to,
@@ -32,6 +33,7 @@ export class InternalEmailController {
   // Gửi email đặt lại mật khẩu (Internal only)
   @Post('password-reset')
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Gửi email đặt lại mật khẩu' })
   async sendPasswordReset(@Body() body: SendAuthEmailDto) {
     const sent = await this.emailService.sendPasswordResetEmail(
       body.to,

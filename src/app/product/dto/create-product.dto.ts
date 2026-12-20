@@ -1,5 +1,7 @@
-import { Transform, Type } from 'class-transformer';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayNotEmpty,
   IsArray,
   IsBoolean,
@@ -13,39 +15,16 @@ import {
   Max,
   MaxLength,
   Min,
-  ValidateBy,
-  ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import {
+  IfDefined,
+  IsProductDecimal,
+  RawInput,
+} from '../../../core/decorators/validation.decorator';
 import { VALIDATION_LIMITS } from '../../../shared/constants/validation-messages';
 
-import { isProductDecimal } from '../../../shared/utils/product-price.util';
-
-const POSTGRES_INT_MAX = 2_147_483_647;
-
-// Lấy giá trị gốc trước khi class-transformer ép kiểu ngầm.
-function RawInput(trim = false) {
-  return Transform(
-    ({ obj, key }: { obj: Record<string, unknown>; key: string }) => {
-      const value = obj[key];
-      return trim && typeof value === 'string' ? value.trim() : value;
-    },
-    { toClassOnly: true },
-  );
-}
-
-function IfDefined() {
-  return ValidateIf((_, value: unknown) => value !== undefined);
-}
-
-function IsProductDecimal() {
-  return ValidateBy({
-    name: 'isProductDecimal',
-    validator: { validate: isProductDecimal },
-  });
-}
-
-// Giá trị của tùy chọn sản phẩm, ví dụ: Đen, Trắng, 128GB.
+// Giá trị tùy chọn: Đen, Trắng, 128GB.
 class CreateProductOptionValueDto {
   @RawInput(true)
   @IsString()
@@ -59,16 +38,24 @@ class CreateProductOptionValueDto {
   @MaxLength(255, VALIDATION_LIMITS.maxLength)
   label: string;
 
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: -1_000_000_000,
+    maximum: 1_000_000_000,
+  })
   @RawInput()
   @IsOptional()
   @IsProductDecimal()
+  @Min(-1_000_000_000, VALIDATION_LIMITS.min)
+  @Max(1_000_000_000, VALIDATION_LIMITS.max)
   priceModifier?: number | null;
 
   @RawInput()
   @IfDefined()
   @IsInt()
-  @Max(POSTGRES_INT_MAX, VALIDATION_LIMITS.max)
   @Min(0, VALIDATION_LIMITS.min)
+  @Max(1_000, VALIDATION_LIMITS.max)
   displayOrder?: number;
 
   @IsOptional()
@@ -76,7 +63,7 @@ class CreateProductOptionValueDto {
   metadata?: Record<string, unknown> | null;
 }
 
-// Tùy chọn sản phẩm dùng để tạo biến thể, ví dụ: màu sắc, kích thước.
+// Tùy chọn sản phẩm: màu sắc, kích thước, dung lượng.
 export class CreateProductOptionDto {
   @RawInput(true)
   @IsString()
@@ -94,19 +81,20 @@ export class CreateProductOptionDto {
   @RawInput()
   @IfDefined()
   @IsInt()
-  @Max(POSTGRES_INT_MAX, VALIDATION_LIMITS.max)
   @Min(0, VALIDATION_LIMITS.min)
+  @Max(1_000, VALIDATION_LIMITS.max)
   displayOrder?: number;
 
   @IsArray()
   @ArrayNotEmpty()
+  @ArrayMaxSize(1_001, VALIDATION_LIMITS.arrayMaxSize)
   @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => CreateProductOptionValueDto)
   values: CreateProductOptionValueDto[];
 }
 
-// Tham chiếu đến tùy chọn và giá trị tương ứng của biến thể.
+// Tham chiếu tùy chọn của biến thể.
 class VariantOptionRefDto {
   @RawInput(true)
   @IsString()
@@ -121,7 +109,7 @@ class VariantOptionRefDto {
   value: string;
 }
 
-// Biến thể sản phẩm với SKU, giá bán và tồn kho riêng.
+// Biến thể sản phẩm.
 export class CreateProductVariantDto {
   @RawInput(true)
   @IsString()
@@ -133,19 +121,21 @@ export class CreateProductVariantDto {
   @IsOptional()
   @IsProductDecimal()
   @Min(0, VALIDATION_LIMITS.min)
+  @Max(1_000_000_000, VALIDATION_LIMITS.max)
   price?: number | null;
 
   @RawInput()
   @IsOptional()
   @IsProductDecimal()
   @Min(0, VALIDATION_LIMITS.min)
+  @Max(1_000_000_000, VALIDATION_LIMITS.max)
   compareAtPrice?: number | null;
 
   @RawInput()
   @IfDefined()
   @IsInt()
-  @Max(POSTGRES_INT_MAX, VALIDATION_LIMITS.max)
   @Min(0, VALIDATION_LIMITS.min)
+  @Max(1_000_000, VALIDATION_LIMITS.max)
   stockQuantity?: number;
 
   @RawInput()
@@ -183,7 +173,7 @@ export class CreateProductVariantDto {
   optionValues: VariantOptionRefDto[];
 }
 
-// Thuộc tính mô tả và thông số kỹ thuật của sản phẩm.
+// Thuộc tính và thông số kỹ thuật sản phẩm.
 export class CreateProductAttributeDto {
   @RawInput(true)
   @IsString()
@@ -205,8 +195,8 @@ export class CreateProductAttributeDto {
   @RawInput()
   @IfDefined()
   @IsInt()
-  @Max(POSTGRES_INT_MAX, VALIDATION_LIMITS.max)
   @Min(0, VALIDATION_LIMITS.min)
+  @Max(1_000, VALIDATION_LIMITS.max)
   displayOrder?: number;
 
   @RawInput()
@@ -215,7 +205,7 @@ export class CreateProductAttributeDto {
   isFilterable?: boolean;
 }
 
-// Dữ liệu tạo sản phẩm, hỗ trợ sản phẩm đơn giản và có biến thể.
+// Tạo sản phẩm đơn giản hoặc sản phẩm có biến thể.
 export class CreateProductDto {
   @RawInput(true)
   @IsUUID()
@@ -246,19 +236,21 @@ export class CreateProductDto {
   @RawInput()
   @IsProductDecimal()
   @Min(0, VALIDATION_LIMITS.min)
+  @Max(1_000_000_000, VALIDATION_LIMITS.max)
   price: number;
 
   @RawInput()
   @IsOptional()
   @IsProductDecimal()
   @Min(0, VALIDATION_LIMITS.min)
+  @Max(1_000_000_000, VALIDATION_LIMITS.max)
   compareAtPrice?: number | null;
 
   @RawInput()
   @IfDefined()
   @IsInt()
-  @Max(POSTGRES_INT_MAX, VALIDATION_LIMITS.max)
   @Min(0, VALIDATION_LIMITS.min)
+  @Max(1_000_000, VALIDATION_LIMITS.max)
   stockQuantity?: number;
 
   @RawInput(true)
@@ -285,6 +277,7 @@ export class CreateProductDto {
 
   @IfDefined()
   @IsArray()
+  @ArrayMaxSize(1_001, VALIDATION_LIMITS.arrayMaxSize)
   @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => CreateProductOptionDto)
@@ -299,6 +292,7 @@ export class CreateProductDto {
 
   @IfDefined()
   @IsArray()
+  @ArrayMaxSize(1_001, VALIDATION_LIMITS.arrayMaxSize)
   @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => CreateProductAttributeDto)

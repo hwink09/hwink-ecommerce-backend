@@ -1,5 +1,6 @@
 // class-validator thay $constraint1 bằng giới hạn khai báo trên DTO.
 export const VALIDATION_LIMITS = {
+  arrayMaxSize: { message: 'không được vượt quá $constraint1 phần tử.' },
   min: { message: 'phải lớn hơn hoặc bằng $constraint1.' },
   max: { message: 'phải nhỏ hơn hoặc bằng $constraint1.' },
   minLength: { message: 'phải có ít nhất $constraint1 ký tự.' },

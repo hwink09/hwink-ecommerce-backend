@@ -42,12 +42,10 @@ import { VariantOptionValue } from './entities/variant-option-value.entity';
 export class ProductService {
   constructor(
     @InjectRepository(Product)
-    private readonly productRepository: Repository<Product>,
-
+    private readonly productRepo: Repository<Product>,
     @InjectRepository(Category)
-    private readonly categoryRepository: Repository<Category>,
+    private readonly categoryRepo: Repository<Category>,
     private readonly dataSource: DataSource,
-
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(ProductService.name);
@@ -55,75 +53,58 @@ export class ProductService {
 
   async create(dto: CreateProductDto) {
     this.validateVariantStructure(dto);
-    const existingSlug = await this.productRepository.findOne({
-      where: { slug: dto.slug },
-    });
 
-    if (existingSlug) {
+    const { options, variants, attributes, ...payload } = dto;
+
+    if (await this.productRepo.existsBy({ slug: dto.slug })) {
       throw new ConflictException(ERROR_MESSAGES.product.slugExists);
     }
 
-    const existingSku = await this.productRepository.findOne({
-      where: { sku: dto.sku },
-    });
-
-    if (existingSku) {
+    if (await this.productRepo.existsBy({ sku: dto.sku })) {
       throw new ConflictException(ERROR_MESSAGES.product.skuExists);
     }
 
-    const category = await this.categoryRepository.findOne({
-      where: { id: dto.categoryId },
-    });
-
-    if (!category) {
+    if (!(await this.categoryRepo.existsBy({ id: dto.categoryId }))) {
       throw new BadRequestException(ERROR_MESSAGES.product.categoryNotFound);
     }
 
-    const saved = await this.productTransaction(async (manager) => {
-      const { options, variants, attributes, ...productPayload } = dto;
-      const hasVariants = (variants?.length ?? 0) > 0;
-
+    const id = await this.transaction(async (manager) => {
       const product = await manager.save(
         Product,
-        manager.create(Product, { ...productPayload, hasVariants }),
+        manager.create(Product, {
+          ...payload,
+          hasVariants: Boolean(variants?.length),
+        }),
       );
 
-      if (hasVariants) {
-        await this.persistVariantStructure(
+      if (variants?.length) {
+        await this.saveVariantStructure(
           manager,
           product.id,
           product.price,
           options ?? [],
-          variants ?? [],
+          variants,
         );
       }
 
       if (attributes !== undefined) {
-        await this.replaceProductAttributes(manager, product.id, attributes);
+        await this.replaceAttributes(manager, product.id, attributes);
       }
 
-      return product;
+      return product.id;
     });
 
-    return this.findOne(saved.id, 'admin');
+    return this.findOne(id, 'admin');
   }
 
   async findOne(id: string, scope: 'public' | 'admin' = 'public') {
-    const product = await this.productRepository.findOne({
+    const product = await this.productRepo.findOne({
       where: scope === 'admin' ? { id } : { id, isActive: true },
       relations: {
         category: true,
         attributes: true,
-        options: {
-          values: true,
-        },
-        variants: {
-          optionValues: {
-            optionValue: {
-              option: true,
-            },
-          },
-        },
+        options: { values: true },
+        variants: { optionValues: { optionValue: { option: true } } },
       },
     });
 
@@ -136,13 +117,14 @@ export class ProductService {
         (variant) => variant.isActive,
       );
     }
+
     return this.toProductDetail(product);
   }
 
   // Tăng lượt xem của sản phẩm đang hoạt động.
   async incrementView(id: string): Promise<void> {
     try {
-      await this.productRepository.increment(
+      await this.productRepo.increment(
         {
           id,
           isActive: true,
@@ -162,14 +144,10 @@ export class ProductService {
 
   // Lấy thông tin giá bán và tồn kho của sản phẩm.
   async findPricing(id: string) {
-    const product = await this.productRepository.findOne({
+    const product = await this.productRepo.findOne({
       where: { id, isActive: true },
       relations: {
-        variants: {
-          optionValues: {
-            optionValue: true,
-          },
-        },
+        variants: { optionValues: { optionValue: true } },
       },
     });
 
@@ -192,6 +170,7 @@ export class ProductService {
     )[0];
 
     const summary = this.getPriceAndStock(product);
+
     return {
       ...summary,
       hasVariants: product.hasVariants,
@@ -208,6 +187,7 @@ export class ProductService {
   async update(id: string, dto: UpdateProductDto) {
     this.validateVariantStructure(dto, true);
 
+    // Bảo vệ cả các lời gọi Service không đi qua DTO validation.
     const requiredFields = [
       'categoryId',
       'name',
@@ -223,7 +203,7 @@ export class ProductService {
       throw new BadRequestException(ERROR_MESSAGES.product.invalidUpdateData);
     }
 
-    await this.productTransaction(async (manager) => {
+    await this.transaction(async (manager) => {
       const product = await manager.findOne(Product, {
         where: { id },
         lock: { mode: 'pessimistic_write' },
@@ -233,26 +213,26 @@ export class ProductService {
         throw new NotFoundException(ERROR_MESSAGES.product.notFound);
       }
 
-      const { options, variants, attributes, ...productPayload } = dto;
+      const { options, variants, attributes, ...payload } = dto;
 
       if (dto.slug !== undefined && dto.slug !== product.slug) {
-        const existingSlug = await manager.findOne(Product, {
-          where: { slug: dto.slug, id: Not(id) },
-          withDeleted: true,
-        });
-
-        if (existingSlug) {
+        if (
+          await manager.exists(Product, {
+            where: { slug: dto.slug, id: Not(id) },
+            withDeleted: true,
+          })
+        ) {
           throw new ConflictException(ERROR_MESSAGES.product.slugExists);
         }
       }
 
       if (dto.sku !== undefined && dto.sku !== product.sku) {
-        const existingSku = await manager.findOne(Product, {
-          where: { sku: dto.sku, id: Not(id) },
-          withDeleted: true,
-        });
-
-        if (existingSku) {
+        if (
+          await manager.exists(Product, {
+            where: { sku: dto.sku, id: Not(id) },
+            withDeleted: true,
+          })
+        ) {
           throw new ConflictException(ERROR_MESSAGES.product.skuExists);
         }
       }
@@ -261,23 +241,17 @@ export class ProductService {
         dto.categoryId !== undefined &&
         dto.categoryId !== product.categoryId
       ) {
-        const category = await manager.findOne(Category, {
-          where: { id: dto.categoryId },
-        });
-
-        if (!category) {
+        if (!(await manager.existsBy(Category, { id: dto.categoryId }))) {
           throw new BadRequestException(
             ERROR_MESSAGES.product.categoryNotFound,
           );
         }
       }
 
-      const shouldReplaceVariants =
-        options !== undefined && variants !== undefined;
+      const replaceVariants = options !== undefined && variants !== undefined;
+      const basePrice = payload.price ?? product.price;
 
-      const basePrice = productPayload.price ?? product.price;
-
-      if (shouldReplaceVariants) {
+      if (replaceVariants) {
         if (
           product.hasVariants &&
           variants.length === 0 &&
@@ -285,10 +259,11 @@ export class ProductService {
         ) {
           throw new BadRequestException(ERROR_MESSAGES.product.stockRequired);
         }
-        // TODO: Kiểm tra các tham chiếu khi tích hợp Cart và Order.
-        await this.cleanupVariantStructure(manager, id);
 
-        await this.persistVariantStructure(
+        // TODO: Kiểm tra các tham chiếu khi tích hợp Cart và Order.
+        await this.deleteVariantStructure(manager, id);
+
+        await this.saveVariantStructure(
           manager,
           id,
           basePrice,
@@ -297,19 +272,15 @@ export class ProductService {
         );
       } else if (
         product.hasVariants &&
-        productPayload.price !== undefined &&
-        productPayload.price !== product.price
+        payload.price !== undefined &&
+        payload.price !== product.price
       ) {
         const inheritedVariants = await manager.find(ProductVariant, {
           where: {
             productId: id,
             price: IsNull(),
           },
-          relations: {
-            optionValues: {
-              optionValue: true,
-            },
-          },
+          relations: { optionValues: { optionValue: true } },
         });
 
         for (const variant of inheritedVariants) {
@@ -318,7 +289,11 @@ export class ProductService {
             variant,
           );
 
-          if (!Number.isFinite(finalPrice) || finalPrice < 0) {
+          if (
+            !Number.isFinite(finalPrice) ||
+            finalPrice < 0 ||
+            finalPrice > 1_000_000_000
+          ) {
             throw new BadRequestException(
               ERROR_MESSAGES.variant.invalidPrice(variant.sku),
             );
@@ -326,17 +301,17 @@ export class ProductService {
         }
       }
 
-      const payload = {
-        ...productPayload,
-        ...(shouldReplaceVariants ? { hasVariants: variants.length > 0 } : {}),
+      const changes = {
+        ...payload,
+        ...(replaceVariants ? { hasVariants: variants.length > 0 } : {}),
       };
 
-      if (Object.values(payload).some((value) => value !== undefined)) {
-        await manager.update(Product, id, payload);
+      if (Object.values(changes).some((value) => value !== undefined)) {
+        await manager.update(Product, id, changes);
       }
 
       if (attributes !== undefined) {
-        await this.replaceProductAttributes(manager, id, attributes);
+        await this.replaceAttributes(manager, id, attributes);
       }
     });
 
@@ -344,13 +319,16 @@ export class ProductService {
   }
 
   async remove(id: string) {
-    const product = await this.productRepository.findOne({ where: { id } });
-    if (!product) throw new NotFoundException(ERROR_MESSAGES.product.notFound);
-    await this.productRepository.softDelete(id);
+    if (!(await this.productRepo.existsBy({ id }))) {
+      throw new NotFoundException(ERROR_MESSAGES.product.notFound);
+    }
+
+    await this.productRepo.softDelete(id);
+
     return { success: true };
   }
 
-  private async productTransaction<T>(
+  private async transaction<T>(
     work: (manager: EntityManager) => Promise<T>,
   ): Promise<T> {
     try {
@@ -363,6 +341,7 @@ export class ProductService {
       ) {
         throw new ConflictException(ERROR_MESSAGES.product.duplicateData);
       }
+
       throw error;
     }
   }
@@ -376,21 +355,24 @@ export class ProductService {
         ERROR_MESSAGES.product.variantStructureNull,
       );
     }
+
     if (isUpdate && (options === undefined) !== (variants === undefined)) {
       throw new BadRequestException(
         ERROR_MESSAGES.product.variantStructureIncomplete,
       );
     }
+
     if (variants?.length && !options?.length) {
       throw new BadRequestException(ERROR_MESSAGES.product.optionsRequired);
     }
+
     if (options?.length && !variants?.length) {
       throw new BadRequestException(ERROR_MESSAGES.product.variantsRequired);
     }
   }
 
-  // Xóa toàn bộ cấu trúc biến thể hiện tại của sản phẩm.
-  private async cleanupVariantStructure(
+  // Xóa variants và options cũ trước khi thay thế cấu trúc.
+  private async deleteVariantStructure(
     manager: EntityManager,
     productId: string,
   ): Promise<void> {
@@ -398,8 +380,8 @@ export class ProductService {
     await manager.delete(ProductOption, { productId });
   }
 
-  // Lưu cấu trúc tùy chọn, giá trị tùy chọn và biến thể sản phẩm.
-  private async persistVariantStructure(
+  // Lưu options, kiểm tra tổ hợp và lưu biến thể.
+  private async saveVariantStructure(
     manager: EntityManager,
     productId: string,
     basePrice: number,
@@ -414,85 +396,26 @@ export class ProductService {
       throw new BadRequestException(ERROR_MESSAGES.variant.duplicateSku);
     }
 
-    const existingVariant = await manager.findOne(ProductVariant, {
+    const existing = await manager.findOne(ProductVariant, {
       select: { sku: true },
       where: { sku: In(skus) },
     });
-    if (existingVariant) {
+
+    if (existing) {
       throw new ConflictException(
-        ERROR_MESSAGES.variant.skuExists(existingVariant.sku),
+        ERROR_MESSAGES.variant.skuExists(existing.sku),
       );
     }
 
-    const lookup = new Map<
-      string,
-      Map<string, { id: string; priceModifier: number }>
-    >();
-
-    // Lưu các tùy chọn và giá trị tùy chọn
-    for (let i = 0; i < options.length; i++) {
-      const option = options[i];
-
-      if (lookup.has(option.name)) {
-        throw new BadRequestException(
-          ERROR_MESSAGES.variant.duplicateOptionName(option.name),
-        );
-      }
-
-      const savedOption = await manager.save(
-        ProductOption,
-        manager.create(ProductOption, {
-          productId,
-          name: option.name,
-          type: option.type ?? 'text',
-          displayOrder: option.displayOrder ?? i,
-        }),
-      );
-
-      const valueMap = new Map<string, { id: string; priceModifier: number }>();
-
-      for (let j = 0; j < option.values.length; j++) {
-        const value = option.values[j];
-
-        if (valueMap.has(value.value)) {
-          throw new BadRequestException(
-            ERROR_MESSAGES.variant.duplicateOptionValue(
-              option.name,
-              value.value,
-            ),
-          );
-        }
-
-        const savedValue = await manager.save(
-          ProductOptionValue,
-          manager.create(ProductOptionValue, {
-            optionId: savedOption.id,
-            value: value.value,
-            label: value.label,
-            priceModifier:
-              value.priceModifier === undefined ? 0 : value.priceModifier,
-            displayOrder: value.displayOrder ?? j,
-            metadata: value.metadata ?? null,
-          }),
-        );
-
-        valueMap.set(value.value, {
-          id: savedValue.id,
-          priceModifier: savedValue.priceModifier ?? 0,
-        });
-      }
-
-      lookup.set(option.name, valueMap);
-    }
-
+    const lookup = await this.saveOptions(manager, productId, options);
     const combinations = new Set<string>();
 
-    // Kiểm tra và lưu các biến thể
+    // Kiểm tra và lưu các biến thể.
     for (const variant of variants) {
       const optionValueIds: string[] = [];
       const selectedOptions = new Set<string>();
 
-      let modifierUnits = 0n;
+      let modifiers = 0n;
 
       for (const ref of variant.optionValues) {
         const valueMap = lookup.get(ref.option);
@@ -523,7 +446,7 @@ export class ProductService {
 
         selectedOptions.add(ref.option);
         optionValueIds.push(optionValue.id);
-        modifierUnits += toMinorUnits(optionValue.priceModifier);
+        modifiers += toMinorUnits(optionValue.priceModifier ?? 0);
       }
 
       if (selectedOptions.size !== options.length) {
@@ -532,20 +455,24 @@ export class ProductService {
         );
       }
 
-      const combinationKey = [...optionValueIds].sort().join('|');
+      const combination = [...optionValueIds].sort().join('|');
 
-      if (combinations.has(combinationKey)) {
+      if (combinations.has(combination)) {
         throw new BadRequestException(
           ERROR_MESSAGES.variant.duplicateCombination(variant.sku),
         );
       }
 
-      combinations.add(combinationKey);
+      combinations.add(combination);
 
       const finalPrice =
-        variant.price ?? priceWithModifiers(basePrice, modifierUnits);
+        variant.price ?? priceWithModifiers(basePrice, modifiers);
 
-      if (!Number.isFinite(finalPrice) || finalPrice < 0) {
+      if (
+        !Number.isFinite(finalPrice) ||
+        finalPrice < 0 ||
+        finalPrice > 1_000_000_000
+      ) {
         throw new BadRequestException(
           ERROR_MESSAGES.variant.invalidPrice(variant.sku),
         );
@@ -577,8 +504,67 @@ export class ProductService {
     }
   }
 
+  // Lưu options và tạo bảng tra cứu giá trị theo tên, giá trị.
+  private async saveOptions(
+    manager: EntityManager,
+    productId: string,
+    options: CreateProductOptionDto[],
+  ) {
+    const lookup = new Map<string, Map<string, ProductOptionValue>>();
+
+    for (const [i, option] of options.entries()) {
+      if (lookup.has(option.name)) {
+        throw new BadRequestException(
+          ERROR_MESSAGES.variant.duplicateOptionName(option.name),
+        );
+      }
+
+      const saved = await manager.save(
+        ProductOption,
+        manager.create(ProductOption, {
+          productId,
+          name: option.name,
+          type: option.type ?? 'text',
+          displayOrder: option.displayOrder ?? i,
+        }),
+      );
+
+      const values = new Map<string, ProductOptionValue>();
+
+      for (const [j, value] of option.values.entries()) {
+        if (values.has(value.value)) {
+          throw new BadRequestException(
+            ERROR_MESSAGES.variant.duplicateOptionValue(
+              option.name,
+              value.value,
+            ),
+          );
+        }
+
+        const savedValue = await manager.save(
+          ProductOptionValue,
+          manager.create(ProductOptionValue, {
+            optionId: saved.id,
+            value: value.value,
+            label: value.label,
+            priceModifier:
+              value.priceModifier === undefined ? 0 : value.priceModifier,
+            displayOrder: value.displayOrder ?? j,
+            metadata: value.metadata ?? null,
+          }),
+        );
+
+        values.set(value.value, savedValue);
+      }
+
+      lookup.set(option.name, values);
+    }
+
+    return lookup;
+  }
+
   // Thay thế danh sách thuộc tính của sản phẩm.
-  private async replaceProductAttributes(
+  private async replaceAttributes(
     manager: EntityManager,
     productId: string,
     rows: CreateProductAttributeDto[],

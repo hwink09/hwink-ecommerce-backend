@@ -9,12 +9,13 @@ import {
   Max,
   MaxLength,
   Min,
-  ValidateBy,
-  ValidateIf,
 } from 'class-validator';
+import {
+  IfDefined,
+  IsProductDecimal,
+} from '../../../core/decorators/validation.decorator';
 import { VALIDATION_LIMITS } from '../../../shared/constants/validation-messages';
 import { SortBy } from '../../../shared/types/sort-by.enum';
-import { isProductDecimal } from '../../../shared/utils/product-price.util';
 import {
   toQueryBoolean,
   toQueryInteger,
@@ -22,64 +23,56 @@ import {
   toQueryString,
 } from '../../../shared/utils/query-transform.util';
 
-function IsProductDecimal() {
-  return ValidateBy({
-    name: 'isProductDecimal',
-    validator: { validate: isProductDecimal },
-  });
-}
-
-// Dữ liệu tìm kiếm, lọc, sắp xếp và phân trang sản phẩm.
 export class SearchProductDto {
-  @ApiPropertyOptional({ example: 'iPhone' })
-  @ValidateIf((_, value) => value !== undefined)
+  @IfDefined()
   @Transform(toQueryString)
   @IsString()
   @MaxLength(255, VALIDATION_LIMITS.maxLength)
   query?: string;
 
-  @ValidateIf((_, value) => value !== undefined)
+  @ApiPropertyOptional({ default: 1 })
   @Transform(toQueryInteger)
   @IsInt()
   @Min(1, VALIDATION_LIMITS.min)
-  @Max(2147483647, VALIDATION_LIMITS.max)
-  page?: number = 1;
+  @Max(10_000, VALIDATION_LIMITS.max)
+  page: number = 1;
 
-  @ValidateIf((_, value) => value !== undefined)
+  @ApiPropertyOptional({ default: 20 })
   @Transform(toQueryInteger)
   @IsInt()
   @Min(1, VALIDATION_LIMITS.min)
   @Max(100, VALIDATION_LIMITS.max)
-  limit?: number = 20;
+  limit: number = 20;
 
-  @ValidateIf((_, value) => value !== undefined)
+  @IfDefined()
   @Transform(toQueryString)
   @IsUUID()
   categoryId?: string;
 
-  @ValidateIf((_, value) => value !== undefined)
+  @IfDefined()
   @Transform(toQueryNumber)
   @IsProductDecimal()
   @Min(0, VALIDATION_LIMITS.min)
+  @Max(1_000_000_000, VALIDATION_LIMITS.max)
   minPrice?: number;
 
-  @ValidateIf((_, value) => value !== undefined)
+  @IfDefined()
   @Transform(toQueryNumber)
   @IsProductDecimal()
   @Min(0, VALIDATION_LIMITS.min)
+  @Max(1_000_000_000, VALIDATION_LIMITS.max)
   maxPrice?: number;
 
   @ApiPropertyOptional({
-    description:
-      'Chỉ Admin được lọc theo trạng thái. API công khai luôn trả sản phẩm đang hoạt động.',
+    description: 'Chỉ quản trị viên được lọc theo trạng thái.',
   })
-  @ValidateIf((_, value) => value !== undefined)
+  @IfDefined()
   @Transform(toQueryBoolean)
   @IsBoolean()
   isActive?: boolean;
 
-  @ValidateIf((_, value) => value !== undefined)
+  @ApiPropertyOptional({ enum: SortBy, default: SortBy.RELEVANCE })
   @Transform(toQueryString)
   @IsEnum(SortBy)
-  sortBy?: SortBy = SortBy.RELEVANCE;
+  sortBy: SortBy = SortBy.RELEVANCE;
 }
