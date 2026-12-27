@@ -34,6 +34,11 @@ export const envSchema = z.object({
 
   // Internal API
   INTERNAL_API_SECRET: z.string().min(32),
+
+  // Supabase Storage
+  SUPABASE_URL: z.url(),
+  SUPABASE_SECRET_KEY: z.string().trim().startsWith('sb_secret_'),
+  SUPABASE_BUCKET_NAME: z.string().trim().min(1),
 });
 
 export type Env = z.infer<typeof envSchema>;

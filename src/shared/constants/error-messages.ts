@@ -1,5 +1,6 @@
 // TODO(i18n): Dùng các nhóm và tên bên dưới làm khóa khi hỗ trợ nhiều ngôn ngữ.
 export const ERROR_MESSAGES = {
+  // Lỗi chung, dùng được ở mọi module
   common: {
     invalidRequest: 'Dữ liệu yêu cầu không hợp lệ.',
     invalidUuid: 'Mã định danh phải là UUID hợp lệ.',
@@ -7,6 +8,7 @@ export const ERROR_MESSAGES = {
     tooManyRequests: 'Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.',
     internal: 'Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.',
   },
+  // Đăng nhập, phân quyền và xác minh email
   auth: {
     unauthenticated: 'Bạn chưa đăng nhập.',
     loginRequired: 'Bạn cần đăng nhập để tiếp tục.',
@@ -16,9 +18,11 @@ export const ERROR_MESSAGES = {
     tokenExpired: 'Mã xác minh đã hết hạn.',
     emailMismatch: 'Email không khớp với mã xác minh.',
   },
+  // Người dùng
   user: {
     notFound: 'Không tìm thấy người dùng.',
   },
+  // Danh mục và quan hệ cha - con
   category: {
     notFound: 'Không tìm thấy danh mục.',
     slugExists: 'Slug danh mục đã tồn tại.',
@@ -27,6 +31,7 @@ export const ERROR_MESSAGES = {
     hasChildren: 'Không thể xóa danh mục vì vẫn còn danh mục con.',
     hasProducts: 'Không thể xóa danh mục vì vẫn còn sản phẩm.',
   },
+  // Sản phẩm: thông tin chung, thuộc tính, giá và tồn kho
   product: {
     notFound: 'Không tìm thấy sản phẩm.',
     slugExists: 'Slug sản phẩm đã tồn tại.',
@@ -49,6 +54,7 @@ export const ERROR_MESSAGES = {
       'Các trường bắt buộc của sản phẩm không được nhận giá trị null.',
     invalidPriceRange: 'Giá tối thiểu không được lớn hơn giá tối đa.',
   },
+  // Biến thể: SKU, tùy chọn và tổ hợp giá trị
   variant: {
     duplicateSku: 'SKU của các biến thể không được trùng nhau.',
     skuExists: (sku: string) => `SKU biến thể "${sku}" đã tồn tại.`,
@@ -68,5 +74,10 @@ export const ERROR_MESSAGES = {
       `Biến thể "${sku}" phải chọn đúng một giá trị cho mỗi tùy chọn.`,
     duplicateCombination: (sku: string) =>
       `Biến thể "${sku}" có tổ hợp tùy chọn trùng với biến thể khác.`,
+  },
+  // Upload và xóa file trên Supabase Storage
+  storage: {
+    uploadFailed: 'Không tải được tệp lên kho lưu trữ.',
+    deleteFailed: 'Không xóa được tệp trên kho lưu trữ.',
   },
 } as const;

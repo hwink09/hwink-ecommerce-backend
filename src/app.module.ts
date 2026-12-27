@@ -10,6 +10,7 @@ import { CategoryModule } from './app/category/category.module';
 import { EmailModule } from './app/email/email.module';
 import { ProductImageModule } from './app/product-image/product-image.module';
 import { ProductModule } from './app/product/product.module';
+import { SupabaseModule } from './app/supabase/supabase.module';
 import { UserModule } from './app/user/user.module';
 import { allConfigs } from './config/configuration';
 import { TypeOrmConfigService } from './config/database/typeorm-config.service';
@@ -46,6 +47,7 @@ const envFile =
     ProductImageModule,
     EmailModule,
     ScheduleModule.forRoot(),
+    SupabaseModule,
   ],
   providers: [
     {
