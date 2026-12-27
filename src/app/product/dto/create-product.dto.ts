@@ -167,6 +167,7 @@ export class CreateProductVariantDto {
 
   @IsArray()
   @ArrayNotEmpty()
+  @ArrayMaxSize(1_001, VALIDATION_LIMITS.arrayMaxSize)
   @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => VariantOptionRefDto)
@@ -285,6 +286,7 @@ export class CreateProductDto {
 
   @IfDefined()
   @IsArray()
+  @ArrayMaxSize(1_001, VALIDATION_LIMITS.arrayMaxSize)
   @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => CreateProductVariantDto)

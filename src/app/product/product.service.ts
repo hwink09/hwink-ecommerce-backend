@@ -51,16 +51,28 @@ export class ProductService {
     this.logger.setContext(ProductService.name);
   }
 
+  // Tạo sản phẩm: kiểm tra đầu vào -> lưu trong transaction -> trả chi tiết.
   async create(dto: CreateProductDto) {
     this.validateVariantStructure(dto);
 
     const { options, variants, attributes, ...payload } = dto;
 
-    if (await this.productRepo.existsBy({ slug: dto.slug })) {
+    // Tính cả sản phẩm đã soft delete khi check trùng.
+    if (
+      await this.productRepo.exists({
+        where: { slug: dto.slug },
+        withDeleted: true,
+      })
+    ) {
       throw new ConflictException(ERROR_MESSAGES.product.slugExists);
     }
 
-    if (await this.productRepo.existsBy({ sku: dto.sku })) {
+    if (
+      await this.productRepo.exists({
+        where: { sku: dto.sku },
+        withDeleted: true,
+      })
+    ) {
       throw new ConflictException(ERROR_MESSAGES.product.skuExists);
     }
 
@@ -97,6 +109,7 @@ export class ProductService {
     return this.findOne(id, 'admin');
   }
 
+  // public chỉ thấy sản phẩm và biến thể đang active, admin thấy cả inactive.
   async findOne(id: string, scope: 'public' | 'admin' = 'public') {
     const product = await this.productRepo.findOne({
       where: scope === 'admin' ? { id } : { id, isActive: true },
@@ -122,6 +135,7 @@ export class ProductService {
   }
 
   // Tăng lượt xem của sản phẩm đang hoạt động.
+  // Lỗi chỉ được log, không làm hỏng request.
   async incrementView(id: string): Promise<void> {
     try {
       await this.productRepo.increment(
@@ -165,6 +179,7 @@ export class ProductService {
         isActive: variant.isActive,
       }));
 
+    // Biến thể rẻ nhất (bằng giá thì so theo id) quyết định compareAtPrice.
     const cheapestVariant = [...variantPricing].sort(
       (a, b) => a.price - b.price || a.id.localeCompare(b.id),
     )[0];
@@ -185,6 +200,7 @@ export class ProductService {
 
   // Cập nhật thông tin, cấu trúc biến thể và thuộc tính sản phẩm.
   async update(id: string, dto: UpdateProductDto) {
+    // options và variants phải gửi cùng nhau, hoặc cùng bỏ qua.
     this.validateVariantStructure(dto, true);
 
     // Bảo vệ cả các lời gọi Service không đi qua DTO validation.
@@ -204,6 +220,7 @@ export class ProductService {
     }
 
     await this.transaction(async (manager) => {
+      // Khóa dòng sản phẩm để các lần update cùng sản phẩm chạy lần lượt.
       const product = await manager.findOne(Product, {
         where: { id },
         lock: { mode: 'pessimistic_write' },
@@ -215,6 +232,7 @@ export class ProductService {
 
       const { options, variants, attributes, ...payload } = dto;
 
+      // Chỉ check trùng khi slug/sku thực sự đổi.
       if (dto.slug !== undefined && dto.slug !== product.slug) {
         if (
           await manager.exists(Product, {
@@ -249,9 +267,12 @@ export class ProductService {
       }
 
       const replaceVariants = options !== undefined && variants !== undefined;
+      // Giá gốc sau update: ưu tiên giá mới, không có thì giữ giá cũ.
       const basePrice = payload.price ?? product.price;
 
+      // Luồng 1: client gửi cấu trúc mới -> xóa cái cũ, tạo lại.
       if (replaceVariants) {
+        // variants = [] nghĩa là bỏ biến thể, bắt buộc gửi stockQuantity.
         if (
           product.hasVariants &&
           variants.length === 0 &&
@@ -271,10 +292,12 @@ export class ProductService {
           variants,
         );
       } else if (
+        // Luồng 2: giữ cấu trúc, chỉ đổi giá gốc.
         product.hasVariants &&
         payload.price !== undefined &&
         payload.price !== product.price
       ) {
+        // Biến thể có price = null tính theo giá gốc nên phải kiểm tra lại.
         const inheritedVariants = await manager.find(ProductVariant, {
           where: {
             productId: id,
@@ -306,6 +329,7 @@ export class ProductService {
         ...(replaceVariants ? { hasVariants: variants.length > 0 } : {}),
       };
 
+      // Chỉ gọi UPDATE khi có ít nhất một field cần đổi.
       if (Object.values(changes).some((value) => value !== undefined)) {
         await manager.update(Product, id, changes);
       }
@@ -318,6 +342,7 @@ export class ProductService {
     return this.findOne(id, 'admin');
   }
 
+  // Xóa mềm sản phẩm.
   async remove(id: string) {
     if (!(await this.productRepo.existsBy({ id }))) {
       throw new NotFoundException(ERROR_MESSAGES.product.notFound);
@@ -328,6 +353,7 @@ export class ProductService {
     return { success: true };
   }
 
+  // Bọc transaction, đổi lỗi unique của Postgres (23505) thành 409.
   private async transaction<T>(
     work: (manager: EntityManager) => Promise<T>,
   ): Promise<T> {
@@ -346,6 +372,7 @@ export class ProductService {
     }
   }
 
+  // options và variants phải cùng có hoặc cùng rỗng.
   private validateVariantStructure(
     { options, variants }: UpdateProductDto,
     isUpdate = false,
@@ -390,6 +417,7 @@ export class ProductService {
   ) {
     if (!variants.length) return;
 
+    // Bước 1: SKU không trùng trong request và chưa có trong DB.
     const skus = variants.map((variant) => variant.sku);
 
     if (new Set(skus).size !== skus.length) {
@@ -407,16 +435,19 @@ export class ProductService {
       );
     }
 
+    // Bước 2: lưu options, nhận bảng tra: tên option -> value -> bản ghi.
     const lookup = await this.saveOptions(manager, productId, options);
     const combinations = new Set<string>();
 
-    // Kiểm tra và lưu các biến thể.
+    // Bước 3: kiểm tra và lưu từng biến thể.
     for (const variant of variants) {
       const optionValueIds: string[] = [];
       const selectedOptions = new Set<string>();
 
+      // Tổng phụ phí theo đơn vị nhỏ nhất, tránh sai số số thực.
       let modifiers = 0n;
 
+      // Đổi từng cặp (option, value) thành ID.
       for (const ref of variant.optionValues) {
         const valueMap = lookup.get(ref.option);
 
@@ -449,12 +480,14 @@ export class ProductService {
         modifiers += toMinorUnits(optionValue.priceModifier ?? 0);
       }
 
+      // Mỗi biến thể phải chọn đúng một value cho mọi option.
       if (selectedOptions.size !== options.length) {
         throw new BadRequestException(
           ERROR_MESSAGES.variant.invalidSelection(variant.sku),
         );
       }
 
+      // Sắp xếp ID để khác thứ tự vẫn bị coi là trùng tổ hợp.
       const combination = [...optionValueIds].sort().join('|');
 
       if (combinations.has(combination)) {
@@ -465,6 +498,7 @@ export class ProductService {
 
       combinations.add(combination);
 
+      // Ưu tiên giá riêng, không có thì giá gốc + phụ phí.
       const finalPrice =
         variant.price ?? priceWithModifiers(basePrice, modifiers);
 
@@ -478,6 +512,7 @@ export class ProductService {
         );
       }
 
+      // price lưu null để biến thể tiếp tục đi theo giá gốc.
       const savedVariant = await manager.save(
         ProductVariant,
         manager.create(ProductVariant, {
@@ -493,6 +528,7 @@ export class ProductService {
         }),
       );
 
+      // Bảng nối biến thể <-> giá trị tùy chọn.
       const links = optionValueIds.map((optionValueId) =>
         manager.create(VariantOptionValue, {
           variantId: savedVariant.id,
@@ -573,6 +609,7 @@ export class ProductService {
       throw new BadRequestException(ERROR_MESSAGES.product.invalidAttributes);
     }
 
+    // Kiểm tra hết các dòng trước rồi mới xóa dữ liệu cũ.
     const attributes = rows.map((row, index) => {
       const key = row.key.trim();
       const value = row.value.trim();
@@ -600,6 +637,7 @@ export class ProductService {
     }
   }
 
+  // Giá và tồn kho tổng hợp (util chỉ tính biến thể active).
   private getPriceAndStock(product: Product) {
     return {
       basePrice: product.price,
@@ -639,6 +677,7 @@ export class ProductService {
       id: variant.id,
       sku: variant.sku,
       barcode: variant.barcode,
+      // price là giá đã tính, priceOverride là giá riêng (có thể null).
       price: resolveVariantUnitPrice(product, variant),
       priceOverride: variant.price,
       compareAtPrice: variant.compareAtPrice,
