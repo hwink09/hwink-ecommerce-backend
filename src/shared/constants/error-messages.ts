@@ -80,4 +80,13 @@ export const ERROR_MESSAGES = {
     uploadFailed: 'Không tải được tệp lên kho lưu trữ.',
     deleteFailed: 'Không xóa được tệp trên kho lưu trữ.',
   },
+  // Ảnh sản phẩm
+  productImage: {
+    notFound: 'Không tìm thấy ảnh sản phẩm.',
+    invalidVariant: 'Biến thể không tồn tại hoặc không thuộc sản phẩm này.',
+    invalidKey: 'Đường dẫn ảnh không thuộc sản phẩm này.',
+    keyExists: 'Ảnh này đã được sử dụng.',
+    invalidFileCount: 'Số lượng ảnh tải lên không hợp lệ (tối đa 10 ảnh).',
+    invalidFileType: 'Chỉ chấp nhận ảnh JPEG, PNG hoặc WebP.',
+  },
 } as const;

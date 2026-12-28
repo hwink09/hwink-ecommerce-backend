@@ -31,28 +31,13 @@ export class SupabaseService {
     return `${url}/storage/v1/object/public/${this.getBucketName()}`;
   }
 
-  /**
-   * Đổi URL public thành key để lưu DB hoặc xóa file.
-   * Key thì giữ nguyên (bỏ "/" đầu), URL bên ngoài thì trả nguyên vẹn.
-   */
+  // Chuẩn hóa input thành key để DB và thao tác xóa không phụ thuộc URL public.
   toStoragePath(value: string | null | undefined): string | null {
     if (!value) {
       return value ?? null;
     }
 
-    const trimmed = value.trim();
-
-    if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
-      return trimmed.replace(/^\/+/, '');
-    }
-
-    const prefix = `${this.getPublicBaseUrl()}/`;
-
-    if (trimmed.startsWith(prefix)) {
-      return trimmed.slice(prefix.length).replace(/^\/+/, '');
-    }
-
-    return trimmed;
+    return value.trim().replace(/^\/+/, '');
   }
 
   /** Đổi key trong DB thành URL public để trả cho client. */
