@@ -14,6 +14,7 @@ import {
   nullableDecimalColumn,
 } from '../../../shared/utils/decimal-column.transformer';
 import { Category } from '../../category/entities/category.entity';
+import { ProductImage } from '../../product-image/entities/product-image.entity';
 import { ProductAttribute } from './product-attribute.entity';
 import { ProductOption } from './product-option.entity';
 import { ProductVariant } from './product-variant.entity';
@@ -96,4 +97,7 @@ export class Product extends BaseUuidEntity {
 
   @OneToMany(() => ProductAttribute, (attribute) => attribute.product)
   attributes: ProductAttribute[];
+
+  @OneToMany(() => ProductImage, (image) => image.product)
+  images: ProductImage[];
 }

@@ -8,6 +8,7 @@ import {
 } from 'typeorm';
 import { BaseUuidEntity } from '../../../config/database/base-uuid.entity';
 import { nullableDecimalColumn } from '../../../shared/utils/decimal-column.transformer';
+import { ProductImage } from '../../product-image/entities/product-image.entity';
 import { Product } from './product.entity';
 import { VariantOptionValue } from './variant-option-value.entity';
 
@@ -57,4 +58,7 @@ export class ProductVariant extends BaseUuidEntity {
 
   @OneToMany(() => VariantOptionValue, (link) => link.variant)
   optionValues: VariantOptionValue[];
+
+  @OneToMany(() => ProductImage, (image) => image.variant)
+  images: ProductImage[];
 }
